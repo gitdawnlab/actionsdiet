@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: GitHub Discussions (Q&A & FinOps Showcases)
+    url: https://github.com/gitdawnlab/actionsdiet/discussions
+    about: Ask questions, share before/after CI bill savings, or discuss new runner benchmarks.
+  - name: Security Vulnerability Disclosure
+    url: https://github.com/gitdawnlab/actionsdiet/security/advisories/new
+    about: Privately report security issues via GitHub Security Advisories.

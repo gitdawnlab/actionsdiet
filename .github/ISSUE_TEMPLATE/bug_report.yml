@@ -1,0 +1,52 @@
+name: Bug Report
+description: Report a bug in ActionsDiet (YAML linter, billing parser, simulator, CLI, or Web UI)
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please share a minimal sanitized reproduction (never paste private secrets or tokens).
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - YAML Linter & Patch Generator (AD001-AD018)
+        - Billing CSV / Runs JSON Parser
+        - Rounding Tax & Flaky Engine
+        - Runner Cost Simulator
+        - CLI (`actionsdiet`)
+        - Local Web UI / HTTP API
+        - Docker / Scripts
+    validations:
+      required: true
+  - type: input
+    id: node_version
+    attributes:
+      label: Node.js version & OS
+      placeholder: "e.g., Node v24.4.0 on macOS 15 / Ubuntu 24.04 / Docker"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clearly describe the bug and what you expected to happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction (YAML / CSV / command)
+      description: Paste a sanitized workflow snippet, CSV header + 2 sample rows, or CLI command.
+      render: yaml
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error output or stack trace
+      render: shell
+    validations:
+      required: false

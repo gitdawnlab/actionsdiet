@@ -1,0 +1,101 @@
+Date,Product,SKU,Quantity,Unit Type,Price Per Unit ($),Multiplier,Owner,Repository Slug,Username,Actions Workflow,Notes
+2026-11-30,Actions,Actions Linux,49,Minutes,0.006,1,acme-monorepo,acme-monorepo/core-platform,ci-bot,.github/workflows/ci-bloated.yml,lint-typecheck-unit-microjobs
+2026-11-30,Actions,Actions Linux 4-core,53,Minutes,0.012,2,acme-monorepo,acme-monorepo/web-app,alex-eng,.github/workflows/e2e-playwright.yml,playwright-e2e-matrix
+2026-11-30,Actions,Actions Linux 8-core,74,Minutes,0.024,4,acme-monorepo,acme-monorepo/api-gateway,priya-sre,.github/workflows/nightly-cron.yml,docker-build-uncached-cron
+2026-11-30,Actions,Actions Windows,11,Minutes,0.010,2,acme-monorepo,acme-monorepo/core-platform,sam-web,.github/workflows/ci-bloated.yml,windows-matrix-compat
+2026-12-01,Actions,Actions macOS,16,Minutes,0.062,10,acme-monorepo,acme-monorepo/cli-toolkit,mei-infra,.github/workflows/release-macos.yml,macos-non-ios-bundle-and-docs
+2026-12-01,Actions,Actions macOS 12-core,6,Minutes,0.124,20,acme-monorepo,acme-monorepo/mobile-shell,jordan-qa,.github/workflows/release-macos.yml,macos-xl-release-verification
+2026-12-01,Actions,Actions Linux,58,Minutes,0.006,1,acme-monorepo,acme-monorepo/core-platform,ci-bot,.github/workflows/ci-bloated.yml,lint-typecheck-unit-microjobs
+2026-12-02,Actions,Actions Linux 4-core,58,Minutes,0.012,2,acme-monorepo,acme-monorepo/web-app,alex-eng,.github/workflows/e2e-playwright.yml,playwright-e2e-matrix
+2026-12-02,Actions,Actions Linux 8-core,43,Minutes,0.024,4,acme-monorepo,acme-monorepo/api-gateway,priya-sre,.github/workflows/nightly-cron.yml,docker-build-uncached-cron
+2026-12-02,Actions,Actions Windows,11,Minutes,0.010,2,acme-monorepo,acme-monorepo/core-platform,sam-web,.github/workflows/ci-bloated.yml,windows-matrix-compat
+2026-12-02,Actions,Actions macOS,9,Minutes,0.062,10,acme-monorepo,acme-monorepo/cli-toolkit,mei-infra,.github/workflows/release-macos.yml,macos-non-ios-bundle-and-docs
+2026-12-03,Actions,Actions macOS 12-core,9,Minutes,0.124,20,acme-monorepo,acme-monorepo/mobile-shell,jordan-qa,.github/workflows/release-macos.yml,macos-xl-release-verification
+2026-12-03,Actions,Actions Linux,41,Minutes,0.006,1,acme-monorepo,acme-monorepo/core-platform,ci-bot,.github/workflows/ci-bloated.yml,lint-typecheck-unit-microjobs
+2026-12-03,Actions,Actions Linux 4-core,43,Minutes,0.012,2,acme-monorepo,acme-monorepo/web-app,alex-eng,.github/workflows/e2e-playwright.yml,playwright-e2e-matrix
+2026-12-04,Actions,Actions Linux 8-core,51,Minutes,0.024,4,acme-monorepo,acme-monorepo/api-gateway,priya-sre,.github/workflows/nightly-cron.yml,docker-build-uncached-cron
+2026-12-04,Actions,Actions Windows,14,Minutes,0.010,2,acme-monorepo,acme-monorepo/core-platform,sam-web,.github/workflows/ci-bloated.yml,windows-matrix-compat
+2026-12-04,Actions,Actions macOS,22,Minutes,0.062,10,acme-monorepo,acme-monorepo/cli-toolkit,mei-infra,.github/workflows/release-macos.yml,macos-non-ios-bundle-and-docs
+2026-12-04,Actions,Actions macOS 12-core,9,Minutes,0.124,20,acme-monorepo,acme-monorepo/mobile-shell,jordan-qa,.github/workflows/release-macos.yml,macos-xl-release-verification
+2026-12-05,Actions,Actions Linux,24,Minutes,0.006,1,acme-monorepo,acme-monorepo/core-platform,ci-bot,.github/workflows/ci-bloated.yml,lint-typecheck-unit-microjobs
+2026-12-05,Actions,Actions Linux 4-core,59,Minutes,0.012,2,acme-monorepo,acme-monorepo/web-app,alex-eng,.github/workflows/e2e-playwright.yml,playwright-e2e-matrix
+2026-12-05,Actions,Actions Linux 8-core,33,Minutes,0.024,4,acme-monorepo,acme-monorepo/api-gateway,priya-sre,.github/workflows/nightly-cron.yml,docker-build-uncached-cron
+2026-12-06,Actions,Actions Windows,24,Minutes,0.010,2,acme-monorepo,acme-monorepo/core-platform,sam-web,.github/workflows/ci-bloated.yml,windows-matrix-compat
+2026-12-06,Actions,Actions macOS,9,Minutes,0.062,10,acme-monorepo,acme-monorepo/cli-toolkit,mei-infra,.github/workflows/release-macos.yml,macos-non-ios-bundle-and-docs
+2026-12-06,Actions,Actions macOS 12-core,6,Minutes,0.124,20,acme-monorepo,acme-monorepo/mobile-shell,jordan-qa,.github/workflows/release-macos.yml,macos-xl-release-verification
+2026-12-07,Actions,Actions Linux,26,Minutes,0.006,1,acme-monorepo,acme-monorepo/core-platform,ci-bot,.github/workflows/ci-bloated.yml,lint-typecheck-unit-microjobs
+2026-12-07,Actions,Actions Linux 4-core,36,Minutes,0.012,2,acme-monorepo,acme-monorepo/web-app,alex-eng,.github/workflows/e2e-playwright.yml,playwright-e2e-matrix
+2026-12-07,Actions,Actions Linux 8-core,25,Minutes,0.024,4,acme-monorepo,acme-monorepo/api-gateway,priya-sre,.github/workflows/nightly-cron.yml,docker-build-uncached-cron
+2026-12-07,Actions,Actions Windows,11,Minutes,0.010,2,acme-monorepo,acme-monorepo/core-platform,sam-web,.github/workflows/ci-bloated.yml,windows-matrix-compat
+2026-12-08,Actions,Actions macOS,7,Minutes,0.062,10,acme-monorepo,acme-monorepo/cli-toolkit,mei-infra,.github/workflows/release-macos.yml,macos-non-ios-bundle-and-docs
+2026-12-08,Actions,Actions macOS 12-core,5,Minutes,0.124,20,acme-monorepo,acme-monorepo/mobile-shell,jordan-qa,.github/workflows/release-macos.yml,macos-xl-release-verification
+2026-12-08,Actions,Actions Linux,51,Minutes,0.006,1,acme-monorepo,acme-monorepo/core-platform,ci-bot,.github/workflows/ci-bloated.yml,lint-typecheck-unit-microjobs
+2026-12-09,Actions,Actions Linux 4-core,51,Minutes,0.012,2,acme-monorepo,acme-monorepo/web-app,alex-eng,.github/workflows/e2e-playwright.yml,playwright-e2e-matrix
+2026-12-09,Actions,Actions Linux 8-core,60,Minutes,0.024,4,acme-monorepo,acme-monorepo/api-gateway,priya-sre,.github/workflows/nightly-cron.yml,docker-build-uncached-cron
+2026-12-09,Actions,Actions Windows,20,Minutes,0.010,2,acme-monorepo,acme-monorepo/core-platform,sam-web,.github/workflows/ci-bloated.yml,windows-matrix-compat
+2026-12-09,Actions,Actions macOS,15,Minutes,0.062,10,acme-monorepo,acme-monorepo/cli-toolkit,mei-infra,.github/workflows/release-macos.yml,macos-non-ios-bundle-and-docs
+2026-12-10,Actions,Actions macOS 12-core,4,Minutes,0.124,20,acme-monorepo,acme-monorepo/mobile-shell,jordan-qa,.github/workflows/release-macos.yml,macos-xl-release-verification
+2026-12-10,Actions,Actions Linux,24,Minutes,0.006,1,acme-monorepo,acme-monorepo/core-platform,ci-bot,.github/workflows/ci-bloated.yml,lint-typecheck-unit-microjobs
+2026-12-10,Actions,Actions Linux 4-core,41,Minutes,0.012,2,acme-monorepo,acme-monorepo/web-app,alex-eng,.github/workflows/e2e-playwright.yml,playwright-e2e-matrix
+2026-12-11,Actions,Actions Linux 8-core,75,Minutes,0.024,4,acme-monorepo,acme-monorepo/api-gateway,priya-sre,.github/workflows/nightly-cron.yml,docker-build-uncached-cron
+2026-12-11,Actions,Actions Windows,17,Minutes,0.010,2,acme-monorepo,acme-monorepo/core-platform,sam-web,.github/workflows/ci-bloated.yml,windows-matrix-compat
+2026-12-11,Actions,Actions macOS,12,Minutes,0.062,10,acme-monorepo,acme-monorepo/cli-toolkit,mei-infra,.github/workflows/release-macos.yml,macos-non-ios-bundle-and-docs
+2026-12-12,Actions,Actions macOS 12-core,12,Minutes,0.124,20,acme-monorepo,acme-monorepo/mobile-shell,jordan-qa,.github/workflows/release-macos.yml,macos-xl-release-verification
+2026-12-12,Actions,Actions Linux,33,Minutes,0.006,1,acme-monorepo,acme-monorepo/core-platform,ci-bot,.github/workflows/ci-bloated.yml,lint-typecheck-unit-microjobs
+2026-12-12,Actions,Actions Linux 4-core,29,Minutes,0.012,2,acme-monorepo,acme-monorepo/web-app,alex-eng,.github/workflows/e2e-playwright.yml,playwright-e2e-matrix
+2026-12-12,Actions,Actions Linux 8-core,64,Minutes,0.024,4,acme-monorepo,acme-monorepo/api-gateway,priya-sre,.github/workflows/nightly-cron.yml,docker-build-uncached-cron
+2026-12-13,Actions,Actions Windows,15,Minutes,0.010,2,acme-monorepo,acme-monorepo/core-platform,sam-web,.github/workflows/ci-bloated.yml,windows-matrix-compat
+2026-12-13,Actions,Actions macOS,12,Minutes,0.062,10,acme-monorepo,acme-monorepo/cli-toolkit,mei-infra,.github/workflows/release-macos.yml,macos-non-ios-bundle-and-docs
+2026-12-13,Actions,Actions macOS 12-core,9,Minutes,0.124,20,acme-monorepo,acme-monorepo/mobile-shell,jordan-qa,.github/workflows/release-macos.yml,macos-xl-release-verification
+2026-12-14,Actions,Actions Linux,45,Minutes,0.006,1,acme-monorepo,acme-monorepo/core-platform,ci-bot,.github/workflows/ci-bloated.yml,lint-typecheck-unit-microjobs
+2026-12-14,Actions,Actions Linux 4-core,51,Minutes,0.012,2,acme-monorepo,acme-monorepo/web-app,alex-eng,.github/workflows/e2e-playwright.yml,playwright-e2e-matrix
+2026-12-14,Actions,Actions Linux 8-core,24,Minutes,0.024,4,acme-monorepo,acme-monorepo/api-gateway,priya-sre,.github/workflows/nightly-cron.yml,docker-build-uncached-cron
+2026-12-14,Actions,Actions Windows,23,Minutes,0.010,2,acme-monorepo,acme-monorepo/core-platform,sam-web,.github/workflows/ci-bloated.yml,windows-matrix-compat
+2026-12-15,Actions,Actions macOS,14,Minutes,0.062,10,acme-monorepo,acme-monorepo/cli-toolkit,mei-infra,.github/workflows/release-macos.yml,macos-non-ios-bundle-and-docs
+2026-12-15,Actions,Actions macOS 12-core,10,Minutes,0.124,20,acme-monorepo,acme-monorepo/mobile-shell,jordan-qa,.github/workflows/release-macos.yml,macos-xl-release-verification
+2026-12-15,Actions,Actions Linux,54,Minutes,0.006,1,acme-monorepo,acme-monorepo/core-platform,ci-bot,.github/workflows/ci-bloated.yml,lint-typecheck-unit-microjobs
+2026-12-16,Actions,Actions Linux 4-core,60,Minutes,0.012,2,acme-monorepo,acme-monorepo/web-app,alex-eng,.github/workflows/e2e-playwright.yml,playwright-e2e-matrix
+2026-12-16,Actions,Actions Linux 8-core,27,Minutes,0.024,4,acme-monorepo,acme-monorepo/api-gateway,priya-sre,.github/workflows/nightly-cron.yml,docker-build-uncached-cron
+2026-12-16,Actions,Actions Windows,17,Minutes,0.010,2,acme-monorepo,acme-monorepo/core-platform,sam-web,.github/workflows/ci-bloated.yml,windows-matrix-compat
+2026-12-16,Actions,Actions macOS,18,Minutes,0.062,10,acme-monorepo,acme-monorepo/cli-toolkit,mei-infra,.github/workflows/release-macos.yml,macos-non-ios-bundle-and-docs
+2026-12-17,Actions,Actions macOS 12-core,13,Minutes,0.124,20,acme-monorepo,acme-monorepo/mobile-shell,jordan-qa,.github/workflows/release-macos.yml,macos-xl-release-verification
+2026-12-17,Actions,Actions Linux,25,Minutes,0.006,1,acme-monorepo,acme-monorepo/core-platform,ci-bot,.github/workflows/ci-bloated.yml,lint-typecheck-unit-microjobs
+2026-12-17,Actions,Actions Linux 4-core,53,Minutes,0.012,2,acme-monorepo,acme-monorepo/web-app,alex-eng,.github/workflows/e2e-playwright.yml,playwright-e2e-matrix
+2026-12-18,Actions,Actions Linux 8-core,50,Minutes,0.024,4,acme-monorepo,acme-monorepo/api-gateway,priya-sre,.github/workflows/nightly-cron.yml,docker-build-uncached-cron
+2026-12-18,Actions,Actions Windows,19,Minutes,0.010,2,acme-monorepo,acme-monorepo/core-platform,sam-web,.github/workflows/ci-bloated.yml,windows-matrix-compat
+2026-12-18,Actions,Actions macOS,15,Minutes,0.062,10,acme-monorepo,acme-monorepo/cli-toolkit,mei-infra,.github/workflows/release-macos.yml,macos-non-ios-bundle-and-docs
+2026-12-19,Actions,Actions macOS 12-core,9,Minutes,0.124,20,acme-monorepo,acme-monorepo/mobile-shell,jordan-qa,.github/workflows/release-macos.yml,macos-xl-release-verification
+2026-12-19,Actions,Actions Linux,44,Minutes,0.006,1,acme-monorepo,acme-monorepo/core-platform,ci-bot,.github/workflows/ci-bloated.yml,lint-typecheck-unit-microjobs
+2026-12-19,Actions,Actions Linux 4-core,46,Minutes,0.012,2,acme-monorepo,acme-monorepo/web-app,alex-eng,.github/workflows/e2e-playwright.yml,playwright-e2e-matrix
+2026-12-19,Actions,Actions Linux 8-core,39,Minutes,0.024,4,acme-monorepo,acme-monorepo/api-gateway,priya-sre,.github/workflows/nightly-cron.yml,docker-build-uncached-cron
+2026-12-20,Actions,Actions Windows,13,Minutes,0.010,2,acme-monorepo,acme-monorepo/core-platform,sam-web,.github/workflows/ci-bloated.yml,windows-matrix-compat
+2026-12-20,Actions,Actions macOS,13,Minutes,0.062,10,acme-monorepo,acme-monorepo/cli-toolkit,mei-infra,.github/workflows/release-macos.yml,macos-non-ios-bundle-and-docs
+2026-12-20,Actions,Actions macOS 12-core,6,Minutes,0.124,20,acme-monorepo,acme-monorepo/mobile-shell,jordan-qa,.github/workflows/release-macos.yml,macos-xl-release-verification
+2026-12-21,Actions,Actions Linux,26,Minutes,0.006,1,acme-monorepo,acme-monorepo/core-platform,ci-bot,.github/workflows/ci-bloated.yml,lint-typecheck-unit-microjobs
+2026-12-21,Actions,Actions Linux 4-core,55,Minutes,0.012,2,acme-monorepo,acme-monorepo/web-app,alex-eng,.github/workflows/e2e-playwright.yml,playwright-e2e-matrix
+2026-12-21,Actions,Actions Linux 8-core,46,Minutes,0.024,4,acme-monorepo,acme-monorepo/api-gateway,priya-sre,.github/workflows/nightly-cron.yml,docker-build-uncached-cron
+2026-12-21,Actions,Actions Windows,18,Minutes,0.010,2,acme-monorepo,acme-monorepo/core-platform,sam-web,.github/workflows/ci-bloated.yml,windows-matrix-compat
+2026-12-22,Actions,Actions macOS,11,Minutes,0.062,10,acme-monorepo,acme-monorepo/cli-toolkit,mei-infra,.github/workflows/release-macos.yml,macos-non-ios-bundle-and-docs
+2026-12-22,Actions,Actions macOS 12-core,14,Minutes,0.124,20,acme-monorepo,acme-monorepo/mobile-shell,jordan-qa,.github/workflows/release-macos.yml,macos-xl-release-verification
+2026-12-22,Actions,Actions Linux,33,Minutes,0.006,1,acme-monorepo,acme-monorepo/core-platform,ci-bot,.github/workflows/ci-bloated.yml,lint-typecheck-unit-microjobs
+2026-12-23,Actions,Actions Linux 4-core,58,Minutes,0.012,2,acme-monorepo,acme-monorepo/web-app,alex-eng,.github/workflows/e2e-playwright.yml,playwright-e2e-matrix
+2026-12-23,Actions,Actions Linux 8-core,59,Minutes,0.024,4,acme-monorepo,acme-monorepo/api-gateway,priya-sre,.github/workflows/nightly-cron.yml,docker-build-uncached-cron
+2026-12-23,Actions,Actions Windows,23,Minutes,0.010,2,acme-monorepo,acme-monorepo/core-platform,sam-web,.github/workflows/ci-bloated.yml,windows-matrix-compat
+2026-12-24,Actions,Actions macOS,13,Minutes,0.062,10,acme-monorepo,acme-monorepo/cli-toolkit,mei-infra,.github/workflows/release-macos.yml,macos-non-ios-bundle-and-docs
+2026-12-24,Actions,Actions macOS 12-core,11,Minutes,0.124,20,acme-monorepo,acme-monorepo/mobile-shell,jordan-qa,.github/workflows/release-macos.yml,macos-xl-release-verification
+2026-12-24,Actions,Actions Linux,29,Minutes,0.006,1,acme-monorepo,acme-monorepo/core-platform,ci-bot,.github/workflows/ci-bloated.yml,lint-typecheck-unit-microjobs
+2026-12-24,Actions,Actions Linux 4-core,54,Minutes,0.012,2,acme-monorepo,acme-monorepo/web-app,alex-eng,.github/workflows/e2e-playwright.yml,playwright-e2e-matrix
+2026-12-25,Actions,Actions Linux 8-core,51,Minutes,0.024,4,acme-monorepo,acme-monorepo/api-gateway,priya-sre,.github/workflows/nightly-cron.yml,docker-build-uncached-cron
+2026-12-25,Actions,Actions Windows,16,Minutes,0.010,2,acme-monorepo,acme-monorepo/core-platform,sam-web,.github/workflows/ci-bloated.yml,windows-matrix-compat
+2026-12-25,Actions,Actions macOS,21,Minutes,0.062,10,acme-monorepo,acme-monorepo/cli-toolkit,mei-infra,.github/workflows/release-macos.yml,macos-non-ios-bundle-and-docs
+2026-12-26,Actions,Actions macOS 12-core,7,Minutes,0.124,20,acme-monorepo,acme-monorepo/mobile-shell,jordan-qa,.github/workflows/release-macos.yml,macos-xl-release-verification
+2026-12-26,Actions,Actions Linux,33,Minutes,0.006,1,acme-monorepo,acme-monorepo/core-platform,ci-bot,.github/workflows/ci-bloated.yml,lint-typecheck-unit-microjobs
+2026-12-26,Actions,Actions Linux 4-core,38,Minutes,0.012,2,acme-monorepo,acme-monorepo/web-app,alex-eng,.github/workflows/e2e-playwright.yml,playwright-e2e-matrix
+2026-12-26,Actions,Actions Linux 8-core,39,Minutes,0.024,4,acme-monorepo,acme-monorepo/api-gateway,priya-sre,.github/workflows/nightly-cron.yml,docker-build-uncached-cron
+2026-12-27,Actions,Actions Windows,8,Minutes,0.010,2,acme-monorepo,acme-monorepo/core-platform,sam-web,.github/workflows/ci-bloated.yml,windows-matrix-compat
+2026-12-27,Actions,Actions macOS,19,Minutes,0.062,10,acme-monorepo,acme-monorepo/cli-toolkit,mei-infra,.github/workflows/release-macos.yml,macos-non-ios-bundle-and-docs
+2026-12-27,Actions,Actions macOS 12-core,5,Minutes,0.124,20,acme-monorepo,acme-monorepo/mobile-shell,jordan-qa,.github/workflows/release-macos.yml,macos-xl-release-verification
+2026-12-28,Actions,Actions Linux,38,Minutes,0.006,1,acme-monorepo,acme-monorepo/core-platform,ci-bot,.github/workflows/ci-bloated.yml,lint-typecheck-unit-microjobs
+2026-12-28,Actions,Actions Linux 4-core,62,Minutes,0.012,2,acme-monorepo,acme-monorepo/web-app,alex-eng,.github/workflows/e2e-playwright.yml,playwright-e2e-matrix
+2026-12-28,Actions,Actions Linux 8-core,62,Minutes,0.024,4,acme-monorepo,acme-monorepo/api-gateway,priya-sre,.github/workflows/nightly-cron.yml,docker-build-uncached-cron
+2026-12-29,Actions,Actions Windows,10,Minutes,0.010,2,acme-monorepo,acme-monorepo/core-platform,sam-web,.github/workflows/ci-bloated.yml,windows-matrix-compat

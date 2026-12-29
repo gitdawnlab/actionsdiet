@@ -1,0 +1,30 @@
+name: Feature Request
+description: Suggest a new capability, export format, or runner pricing preset
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ActionsDiet is 100% local-first, zero-dependency, and MIT-licensed. Tell us what workflow or FinOps capability would help your team!
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What CI cost or audit workflow are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the CLI flag, Web UI panel, export format, or simulator parameter you'd like to see.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered or sample data format
+      description: Optional notes, screenshots, or schema examples.
+    validations:
+      required: false

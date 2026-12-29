@@ -1,0 +1,40 @@
+{
+  "name": "actionsdiet",
+  "version": "1.0.0",
+  "description": "Zero-dependency local-first GitHub Actions billing auditor, whole-minute rounding tax analyzer, 18-rule workflow linter, auto-patch generator, and runner cost simulator.",
+  "type": "module",
+  "license": "MIT",
+  "author": "gitdawnlab (https://github.com/gitdawnlab)",
+  "homepage": "https://github.com/gitdawnlab/actionsdiet#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gitdawnlab/actionsdiet.git"
+  },
+  "bugs": {
+    "url": "https://github.com/gitdawnlab/actionsdiet/issues"
+  },
+  "keywords": [
+    "github-actions",
+    "finops",
+    "ci-cd",
+    "cost-optimization",
+    "workflow-linter",
+    "rounding-tax",
+    "sqlite",
+    "zero-dependency"
+  ],
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "bin": {
+    "actionsdiet": "./src/cli/actionsdiet-cli.mjs"
+  },
+  "scripts": {
+    "start": "node src/server/index.mjs",
+    "dev": "node --watch src/server/index.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "cli": "node src/cli/actionsdiet-cli.mjs",
+    "lint:demo": "node src/cli/actionsdiet-cli.mjs lint samples/workflows",
+    "analyze:demo": "node src/cli/actionsdiet-cli.mjs analyze samples/saas-team-runs.json"
+  }
+}

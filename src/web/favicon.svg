@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="ActionsDiet">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#1D4ED8"/>
+  <rect x="3.5" y="3.5" width="57" height="57" rx="12.5" fill="none" stroke="#93C5FD" stroke-opacity="0.34" stroke-width="1.5"/>
+  <!-- Descending CI billing bars (slimming progression) -->
+  <rect x="13" y="25" width="9" height="26" rx="2.5" fill="#FFFFFF" fill-opacity="0.34"/>
+  <rect x="27.5" y="33" width="9" height="18" rx="2.5" fill="#FFFFFF" fill-opacity="0.68"/>
+  <rect x="42" y="41" width="9" height="10" rx="2.5" fill="#FFFFFF"/>
+  <!-- Crisp precision trim lightning-step line -->
+  <path d="M13 15 L26 22.5 L30.5 17.5 L49.5 30.5" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M42.5 32 L51 31.5 L49.5 23" fill="none" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

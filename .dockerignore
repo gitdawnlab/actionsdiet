@@ -1,0 +1,17 @@
+.git
+.gitignore
+.github
+node_modules
+data/*
+exports/*
+tests
+docs
+assets
+scripts
+*.log
+*.pid
+.env
+.env.*
+.DS_Store
+Thumbs.db
+coverage

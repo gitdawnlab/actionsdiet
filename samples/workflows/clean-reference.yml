@@ -1,0 +1,81 @@
+# Reference clean GitHub Actions workflow following all 18 ActionsDiet rules.
+# Consolidates micro-jobs, pins versions, enables caches, and sets strict limits.
+
+name: CI Reference (Clean)
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "assets/**"
+      - "LICENSE"
+  pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "assets/**"
+      - "LICENSE"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-and-test:
+    name: Lint, Typecheck & Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js with npm cache
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run lint, format, and type checks in one runner allocation
+        run: |
+          npm run lint
+          npm run format:check
+          npm run typecheck
+
+      - name: Execute unit and integration test suite
+        run: npm test
+
+      - name: Verify production bundle
+        run: npm run build
+
+  container-check:
+    name: Cached Docker Build Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build container image with GitHub Actions layer cache
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: acme-saas/app:ci-verify
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke-test container entrypoint
+        run: docker run --rm acme-saas/app:ci-verify node -v

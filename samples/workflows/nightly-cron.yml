@@ -1,0 +1,26 @@
+# Sample runaway scheduled workflow with 15-minute cron, fetch-depth: 0,
+# uncached Go/Rust checks, and uncached docker build.
+# Intentionally triggers: AD001, AD002, AD007, AD012, AD014, AD015, AD018.
+
+name: Nightly Health & Container Snapshot
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  sync-and-containerize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+          cache: false
+      - run: go test ./cmd/... ./pkg/...
+      - run: cargo test --workspace --locked
+      - run: docker build -t acme-saas/worker:nightly -f Dockerfile .
+      - run: docker images acme-saas/worker:nightly

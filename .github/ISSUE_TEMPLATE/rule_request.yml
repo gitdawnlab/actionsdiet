@@ -1,0 +1,48 @@
+name: New Audit Rule Request
+description: Propose a new GitHub Actions cost or efficiency lint rule (AD0xx)
+title: "[Rule]: "
+labels: ["rule-proposal", "enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Help expand ActionsDiet's workflow audit rules! Ideal rules catch concrete CI waste, rounding-tax traps, or slow/unsafe runner usage and can optionally produce a clean unified `.patch`.
+  - type: input
+    id: rule_summary
+    attributes:
+      label: Proposed rule title
+      placeholder: "e.g., Detect uncached Gradle builds or artifact retention > 30 days"
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Suggested severity
+      options:
+        - Critical (runaway billing or 2x duplicate triggers)
+        - High (major recurring minute/cost waste)
+        - Medium (moderate speedup or cost hygiene)
+        - Low (best practice / modernization)
+    validations:
+      required: true
+  - type: textarea
+    id: bad_yaml
+    attributes:
+      label: Anti-pattern workflow YAML (before)
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: good_yaml
+    attributes:
+      label: Optimized workflow YAML (after)
+      render: yaml
+    validations:
+      required: false
+  - type: textarea
+    id: impact
+    attributes:
+      label: Cost / time impact rationale
+      description: Explain how this pattern burns GitHub Actions minutes or dollars and whether auto-patching is safe.
+    validations:
+      required: true

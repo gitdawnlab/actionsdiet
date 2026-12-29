@@ -1,0 +1,38 @@
+# Sample bloated release workflow using 10x macos-latest for non-Apple workloads.
+# Intentionally triggers: AD001, AD002, AD003, AD006, AD015, AD016.
+
+name: Release CLI & Docs (macOS Overkill)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  build-cli-bundle:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build:bundle
+      - uses: codecov/codecov-action@master
+        with:
+          files: ./coverage/lcov.info
+
+  publish-docs-and-release:
+    needs: build-cli-bundle
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r docs/requirements.txt
+      - run: mkdocs build --strict
+      - uses: softprops/action-gh-release@main
+        with:
+          files: dist/*.tar.gz

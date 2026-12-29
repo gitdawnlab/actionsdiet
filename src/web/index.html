@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="ActionsDiet v1.0 — Local-First GitHub Actions CI FinOps & Billing Audit Workbench" />
+  <title>ActionsDiet v1.0 — Local-First CI FinOps Workbench</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar" aria-label="Primary Navigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="32" height="32" focusable="false">
+            <rect x="2" y="2" width="60" height="60" rx="14" fill="#1D4ED8"/>
+            <rect x="3.5" y="3.5" width="57" height="57" rx="12.5" fill="none" stroke="#93C5FD" stroke-opacity="0.34" stroke-width="1.5"/>
+            <rect x="13" y="25" width="9" height="26" rx="2.5" fill="#FFFFFF" fill-opacity="0.34"/>
+            <rect x="27.5" y="33" width="9" height="18" rx="2.5" fill="#FFFFFF" fill-opacity="0.68"/>
+            <rect x="42" y="41" width="9" height="10" rx="2.5" fill="#FFFFFF"/>
+            <path d="M13 15 L26 22.5 L30.5 17.5 L49.5 30.5" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M42.5 32 L51 31.5 L49.5 23" fill="none" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <div class="brand-title">
+            <span class="brand-name">ActionsDiet</span>
+            <span class="brand-ver">v1.0</span>
+          </div>
+          <div class="brand-sub" data-i18n="brandSub">Local-First CI FinOps</div>
+        </div>
+      </div>
+
+      <nav id="nav-list" class="nav-list" aria-label="Audit Views">
+        <button class="nav-item active" type="button" data-view="overview" aria-current="page">
+          <svg class="nav-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.5" y="2.5" width="6" height="6" rx="1.2"/>
+            <rect x="11.5" y="2.5" width="6" height="4" rx="1.2"/>
+            <rect x="11.5" y="9.5" width="6" height="8" rx="1.2"/>
+            <rect x="2.5" y="11.5" width="6" height="6" rx="1.2"/>
+          </svg>
+          <span class="nav-label" data-i18n="navOverview">Overview</span>
+        </button>
+
+        <button class="nav-item" type="button" data-view="workflows">
+          <svg class="nav-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="4.5" cy="5" r="2"/>
+            <circle cx="15.5" cy="5" r="2"/>
+            <circle cx="10" cy="15" r="2"/>
+            <path d="M6.5 5H13.5M5.5 6.8L8.9 13.2M14.5 6.8L11.1 13.2"/>
+          </svg>
+          <span class="nav-label" data-i18n="navWorkflows">Workflows</span>
+          <span class="nav-badge" id="nav-badge-workflows" hidden>0</span>
+        </button>
+
+        <button class="nav-item" type="button" data-view="radar">
+          <svg class="nav-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="10" cy="10" r="7.5"/>
+            <circle cx="10" cy="10" r="3.8"/>
+            <path d="M10 10L15.2 4.8"/>
+          </svg>
+          <span class="nav-label" data-i18n="navRadar">Waste Radar</span>
+          <span class="nav-badge badge-warn" id="nav-badge-radar" hidden>0</span>
+        </button>
+
+        <button class="nav-item" type="button" data-view="imports">
+          <svg class="nav-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 3v9.5"/>
+            <path d="M6.5 9L10 12.5L13.5 9"/>
+            <path d="M3.5 13.5v2a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-2"/>
+          </svg>
+          <span class="nav-label" data-i18n="navImports">Imports</span>
+          <span class="nav-badge" id="nav-badge-imports" hidden>0</span>
+        </button>
+
+        <button class="nav-item" type="button" data-view="simulator">
+          <svg class="nav-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 5.5h5M12 5.5h5"/>
+            <circle cx="10" cy="5.5" r="2"/>
+            <path d="M3 10h9M16 10h1"/>
+            <circle cx="14" cy="10" r="2"/>
+            <path d="M3 14.5h2M9 14.5h8"/>
+            <circle cx="7" cy="14.5" r="2"/>
+          </svg>
+          <span class="nav-label" data-i18n="navSimulator">Simulator</span>
+        </button>
+
+        <button class="nav-item" type="button" data-view="exports">
+          <svg class="nav-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 12.5V3"/>
+            <path d="M6.5 6.5L10 3l3.5 3.5"/>
+            <path d="M3.5 13.5v2A1.5 1.5 0 0 0 5 17h10a1.5 1.5 0 0 0 1.5-1.5v-2"/>
+          </svg>
+          <span class="nav-label" data-i18n="navExports">Exports</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button id="btn-open-settings" class="btn btn-secondary btn-sm sidebar-action" type="button">
+          Rates &amp; Defaults
+        </button>
+
+        <div class="health-box">
+          <div class="health-row">
+            <span id="health-dot" class="health-dot" aria-hidden="true"></span>
+            <span id="health-text" class="health-text">100% Local SQLite · Zero Cloud</span>
+          </div>
+          <div id="db-meta" class="db-meta mono">Local audit store ready</div>
+        </div>
+
+        <button id="btn-reset-db" class="btn btn-ghost btn-sm sidebar-reset" type="button">
+          Reset Local DB
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 id="page-title" class="page-title">Overview</h1>
+          <div id="top-meta-pills" class="top-meta-pills"></div>
+        </div>
+
+        <div class="topbar-actions">
+          <button id="btn-demo-saas" class="btn btn-secondary btn-sm" type="button">SaaS Demo</button>
+          <button id="btn-demo-mono" class="btn btn-secondary btn-sm" type="button">Monorepo Demo</button>
+          <button id="btn-export-patch" class="btn btn-primary btn-sm" type="button">Export Patch</button>
+          <div class="lang-switch" role="group" aria-label="Language">
+            <button id="btn-lang-en" class="lang-btn active" type="button">EN</button>
+            <button id="btn-lang-zh" class="lang-btn" type="button">中文</button>
+          </div>
+        </div>
+      </header>
+
+      <main id="view-container" class="view-container"></main>
+    </div>
+  </div>
+
+  <div id="drawer-backdrop" class="overlay-backdrop" hidden aria-hidden="true"></div>
+  <aside id="detail-drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden aria-hidden="true">
+    <div class="drawer-header">
+      <h2 id="drawer-title" class="drawer-title">Details</h2>
+      <button id="btn-close-drawer" class="btn btn-ghost btn-sm btn-icon" type="button" aria-label="Close drawer">&times;</button>
+    </div>
+    <div id="drawer-body" class="drawer-body"></div>
+  </aside>
+
+  <div id="modal-backdrop" class="overlay-backdrop" hidden aria-hidden="true"></div>
+  <div id="app-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden aria-hidden="true">
+    <div class="modal-header">
+      <h2 id="modal-title" class="modal-title">Settings</h2>
+      <button id="btn-close-modal" class="btn btn-ghost btn-sm btn-icon" type="button" aria-label="Close dialog">&times;</button>
+    </div>
+    <div id="modal-body" class="modal-body"></div>
+    <div id="modal-footer" class="modal-footer"></div>
+  </div>
+
+  <div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="false"></div>
+
+  <script type="module" src="/app.mjs"></script>
+</body>
+</html>

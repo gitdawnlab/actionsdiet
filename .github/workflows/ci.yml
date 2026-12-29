@@ -1,0 +1,122 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "assets/**"
+      - "LICENSE"
+  pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "assets/**"
+      - "LICENSE"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test & CLI Smoke (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: true
+      matrix:
+        node-version: [24, 26]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Restore npm cache directory
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-${{ matrix.node-version }}-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-${{ matrix.node-version }}-
+
+      - name: Verify ESM syntax across source and test files
+        run: |
+          mkdir -p ~/.npm
+          find src tests -type f -name '*.mjs' -print0 | xargs -0 -n 1 node --check
+
+      - name: Run native Node.js test suite
+        run: npm test
+
+      - name: Run CLI demo workflow lint & billing analysis
+        run: |
+          npm run lint:demo
+          npm run analyze:demo
+
+      - name: Dogfood ActionsDiet linter on this CI workflow
+        run: node src/cli/actionsdiet-cli.mjs lint .github/workflows/ci.yml --fail-on low
+
+  docker:
+    name: Docker Build & Health Probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build production Alpine image with GHA layer cache
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: false
+          load: true
+          tags: actionsdiet:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Start container and verify /api/health returns 200 OK with ok=true
+        run: |
+          docker run -d --name actionsdiet-ci -p 127.0.0.1:8793:8793 actionsdiet:ci
+          node -e '
+            (async () => {
+              const url = "http://127.0.0.1:8793/api/health";
+              const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+              for (let i = 0; i < 30; i += 1) {
+                try {
+                  const res = await fetch(url);
+                  const text = await res.text();
+                  if (res.status === 200) {
+                    const data = JSON.parse(text);
+                    if (data && data.ok === true) {
+                      console.log("Health check passed:", text);
+                      return;
+                    }
+                  }
+                } catch {}
+                await sleep(500);
+              }
+              console.error("Health check failed after retries");
+              process.exit(1);
+            })();
+          '
+
+      - name: Print container logs on failure and clean up
+        if: always()
+        run: |
+          if [ "${{ job.status }}" != "success" ]; then
+            docker logs actionsdiet-ci || true
+          fi
+          docker rm -f actionsdiet-ci || true

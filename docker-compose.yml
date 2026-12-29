@@ -1,0 +1,34 @@
+services:
+  actionsdiet:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: actionsdiet:1.0.0
+    container_name: actionsdiet
+    restart: unless-stopped
+    ports:
+      # Bound to loopback by default so your local CI billing database is never exposed to LAN/WAN.
+      - "127.0.0.1:8793:8793"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8793"
+      ACTIONSDIET_DB_PATH: "/app/data/actionsdiet.sqlite"
+      ACTIONSDIET_EXPORT_DIR: "/app/exports"
+    volumes:
+      # Ensure ./data and ./exports are writable by UID 1000 (node) on Linux hosts if needed.
+      - ./data:/app/data
+      - ./exports:/app/exports
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8793/api/health').then(async (r) => { if (!r.ok) process.exit(1); const j = await r.json(); process.exit(j && j.ok === true ? 0 : 1); }).catch(() => process.exit(1))"
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
