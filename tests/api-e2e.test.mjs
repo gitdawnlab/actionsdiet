@@ -13,6 +13,9 @@ const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const SAMPLES_DIR = path.join(ROOT_DIR, 'samples');
 const CLI_PATH = path.join(ROOT_DIR, 'src/cli/actionsdiet-cli.mjs');
+const ACTION_YML_PATH = path.join(ROOT_DIR, 'action.yml');
+const BUILD_PAGES_SCRIPT = path.join(ROOT_DIR, 'scripts/build-pages.mjs');
+const DIST_PAGES_DIR = path.join(ROOT_DIR, 'dist-pages');
 const TMP_DIR = path.join(__dirname, '_tmp_e2e');
 const TMP_DB_PATH = path.join(TMP_DIR, 'actionsdiet-e2e.sqlite');
 const TMP_EXPORT_DIR = path.join(TMP_DIR, 'exports');
@@ -68,13 +71,13 @@ function rawHttpRequest({ host, port, method = 'GET', rawPath = '/', headers = {
   });
 }
 
-function runCliSubprocess(args, { cwd = ROOT_DIR } = {}) {
+function runCliSubprocess(args, { cwd = ROOT_DIR, env = {} } = {}) {
   try {
     const stdout = execFileSync(process.execPath, [CLI_PATH, ...args], {
       cwd,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, NO_COLOR: '1' },
+      env: { ...process.env, NO_COLOR: '1', ...env },
     });
     return { status: 0, stdout, stderr: '' };
   } catch (err) {
@@ -104,7 +107,7 @@ function makeMockResponse(status, body, headers = {}) {
   };
 }
 
-describe('ActionsDiet v1.0.0 Full-Stack API & CLI E2E Suite', () => {
+describe('ActionsDiet v1.1.0 Full-Stack API & CLI E2E Suite', () => {
   let app;
   let baseUrl;
   let serverHost;
@@ -252,7 +255,7 @@ jobs:
     const health = await healthRes.json();
     assert.equal(health.ok, true);
     assert.equal(health.name, 'ActionsDiet');
-    assert.equal(health.version, '1.0.0');
+    assert.equal(health.version, '1.1.0');
     assert.equal(health.counts.workflows, 0);
     assert.equal(health.counts.jobRuns, 0);
     assertNoNaN(health);
@@ -348,12 +351,12 @@ jobs:
     assert.equal(loaded.ok, true);
     assert.equal(loaded.preset, 'saas-team');
     assert.equal(loaded.workflowsLoaded, 4);
-    assert.equal(loaded.jobsInserted, 220);
+    assert.equal(loaded.jobsInserted, 2588);
 
     const [dashRes, wfRes, jobsRes] = await Promise.all([
       fetch(`${baseUrl}/api/dashboard`),
       fetch(`${baseUrl}/api/workflows`),
-      fetch(`${baseUrl}/api/jobs?limit=500`),
+      fetch(`${baseUrl}/api/jobs?limit=3000`),
     ]);
     assert.equal(dashRes.status, 200);
     assert.equal(wfRes.status, 200);
@@ -364,13 +367,22 @@ jobs:
     const jobs = await jobsRes.json();
     assertNoNaN(dash);
 
-    assert.equal(dash.summary.totalJobs, 220);
+    assert.equal(dash.summary.totalJobs, 2588);
     assert.equal(dash.summary.workflowCount, 4);
-    assert.ok(dash.summary.totalMonthlyCostUsd > 0);
-    assert.ok(dash.summary.roundingTaxUsd > 0);
+    assert.ok(dash.summary.totalMonthlyCostUsd > 300);
+    assert.ok(dash.summary.roundingTaxUsd > 100);
     assert.ok(dash.summary.roundingTaxPct > 0);
     assert.ok(dash.summary.flakyRetryCount > 0);
     assert.ok(dash.summary.flakyWasteUsd > 0);
+    assert.ok(dash.summary.staticYamlProjectionUsd > 0);
+    assert.ok(
+      dash.summary.totalRecoverableMonthlyUsd <= dash.summary.totalMonthlyCostUsd,
+      'Recoverable savings must never exceed observed monthly CI spend'
+    );
+    assert.ok(
+      dash.summary.totalRecoverableMonthlyUsd <= Math.round(dash.summary.totalMonthlyCostUsd * 0.85 * 100) / 100,
+      'Recoverable savings must respect 85% observed-spend coherence ceiling'
+    );
     assert.ok(dash.summary.totalFindings >= 30);
     assert.ok(dash.dailyTrend.length >= 25);
     assert.ok(dash.runnerBreakdown.length >= 3);
@@ -385,8 +397,8 @@ jobs:
     assert.ok(bloatedWf && bloatedWf.score < 50 && bloatedWf.findings.length > 10);
     assert.ok(bloatedWf.unified_diff.includes('--- ') && bloatedWf.unified_diff.includes('+++ '));
 
-    assert.equal(jobs.total, 220);
-    assert.equal(jobs.items.length, 220);
+    assert.equal(jobs.total, 2588);
+    assert.equal(jobs.items.length, 2588);
     assert.ok(
       jobs.items.every((j) => typeof j.estimated_cost_usd === 'number' && j.estimated_cost_usd > 0),
       'Every hosted saas-team job must have positive estimated_cost_usd in SQLite'
@@ -511,7 +523,7 @@ jobs:
     assert.equal(firstRes.status, 200);
     const first = await firstRes.json();
     assert.equal(first.ok, true);
-    assert.equal(first.insertedCount, 220);
+    assert.equal(first.insertedCount, 2588);
     assert.equal(first.skippedDuplicates, 0);
 
     const secondRes = await fetch(`${baseUrl}/api/import/runs-json`, {
@@ -523,7 +535,7 @@ jobs:
     const second = await secondRes.json();
     assert.equal(second.ok, true);
     assert.equal(second.insertedCount, 0);
-    assert.equal(second.skippedDuplicates, 220);
+    assert.equal(second.skippedDuplicates, 2588);
   });
 
   it('9. GET /api/jobs filters cleanly by q, repo, runner, flakyOnly, and limit', async () => {
@@ -695,7 +707,7 @@ jobs:
     });
   });
 
-  it('14. All 5 export endpoints succeed and persist files with ?save=1 and X-Saved-Path header', async () => {
+  it('14. All 6 export endpoints (including results.sarif) succeed and persist files with ?save=1 and X-Saved-Path header', async () => {
     await fetch(`${baseUrl}/api/demo/load`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -739,7 +751,7 @@ jobs:
           const parsed = JSON.parse(text);
           assert.equal(parsed.format, 'actionsdiet-backup');
           assert.equal(parsed.workflow_files.length, 4);
-          assert.equal(parsed.job_runs.length, 220);
+          assert.equal(parsed.job_runs.length, 2588);
         },
       },
       {
@@ -749,6 +761,16 @@ jobs:
           assert.ok(text.includes('name: ActionsDiet CI Budget Gate'));
           assert.ok(text.includes('timeout-minutes:'));
           assert.ok(text.includes('gitdawnlab/actionsdiet'));
+        },
+      },
+      {
+        url: '/api/export/results.sarif?save=1',
+        mime: 'application/sarif+json',
+        verify: (text) => {
+          const sarif = JSON.parse(text);
+          assert.equal(sarif.version, '2.1.0');
+          assert.equal(sarif.runs[0].tool.driver.rules.length, 18);
+          assert.ok(sarif.runs[0].results.length >= 30);
         },
       },
     ];
@@ -772,7 +794,7 @@ jobs:
   it('15. POST /api/demo/reset clears workspace and POST /api/import/backup performs full atomic round-trip restore', async () => {
     const beforeHealth = await (await fetch(`${baseUrl}/api/health`)).json();
     assert.equal(beforeHealth.counts.workflows, 4);
-    assert.equal(beforeHealth.counts.jobRuns, 220);
+    assert.equal(beforeHealth.counts.jobRuns, 2588);
 
     const backupObj = await (await fetch(`${baseUrl}/api/export/backup.json`)).json();
     assert.equal(backupObj.format, 'actionsdiet-backup');
@@ -801,11 +823,11 @@ jobs:
     const restored = await restoreRes.json();
     assert.equal(restored.ok, true);
     assert.equal(restored.restored.workflows, 4);
-    assert.equal(restored.restored.jobRuns, 220);
+    assert.equal(restored.restored.jobRuns, 2588);
 
     const afterHealth = await (await fetch(`${baseUrl}/api/health`)).json();
     assert.equal(afterHealth.counts.workflows, 4);
-    assert.equal(afterHealth.counts.jobRuns, 220);
+    assert.equal(afterHealth.counts.jobRuns, 2588);
   });
 
   it('16. CLI end-to-end: lint samples, --fail-on critical (exit 2), analyze, simulate, and dogfood .github/workflows/ci.yml (score 100)', () => {
@@ -846,8 +868,9 @@ jobs:
     assert.equal(analyzeRes.status, 0, `analyze failed: ${analyzeRes.stderr}`);
     const analyzeJson = JSON.parse(analyzeRes.stdout);
     assert.equal(analyzeJson.ok, true);
-    assert.equal(analyzeJson.summary.totalJobs, 220);
+    assert.equal(analyzeJson.summary.totalJobs, 2588);
     assert.ok(analyzeJson.summary.roundingTaxUsd > 0);
+    assert.ok(analyzeJson.summary.totalRecoverableMonthlyUsd <= analyzeJson.summary.totalMonthlyCostUsd);
     assertNoNaN(analyzeJson);
     assert.ok(fs.existsSync(mdOutPath));
     assert.ok(fs.readFileSync(mdOutPath, 'utf8').includes('# ActionsDiet'));
@@ -885,5 +908,167 @@ jobs:
     assert.equal(dogfoodJson.ok, true);
     assert.equal(dogfoodJson.summary.avgScore, 100);
     assert.equal(dogfoodJson.summary.totalFindings, 0);
+  });
+
+  it('17. GET /api/export/results.sarif returns valid SARIF 2.1.0 with populated and empty workspaces', async () => {
+    const res = await fetch(`${baseUrl}/api/export/results.sarif`);
+    assert.equal(res.status, 200);
+    assert.ok((res.headers.get('content-type') || '').includes('application/sarif+json'));
+    const sarif = await res.json();
+    assert.equal(sarif.version, '2.1.0');
+    assert.ok(sarif.$schema.includes('sarif-2.1.0'));
+    assert.equal(sarif.runs[0].tool.driver.name, 'ActionsDiet');
+    assert.equal(sarif.runs[0].tool.driver.rules.length, 18);
+    assert.ok(sarif.runs[0].results.length >= 30);
+    for (const r of sarif.runs[0].results) {
+      assert.ok(['error', 'warning', 'note'].includes(r.level));
+      assert.ok(r.locations[0].physicalLocation.artifactLocation.uri.endsWith('.yml'));
+      assert.ok(r.locations[0].physicalLocation.region.startLine >= 1);
+    }
+
+    // Empty workspace returns 0 results with intact SARIF envelope
+    await fetch(`${baseUrl}/api/demo/reset`, { method: 'POST', body: '{}' });
+    const emptyRes = await fetch(`${baseUrl}/api/export/results.sarif`);
+    assert.equal(emptyRes.status, 200);
+    const emptySarif = await emptyRes.json();
+    assert.equal(emptySarif.version, '2.1.0');
+    assert.equal(emptySarif.runs[0].tool.driver.rules.length, 18);
+    assert.deepEqual(emptySarif.runs[0].results, []);
+  });
+
+  it('18. CLI supports .actionsdiet.json (--config ignoreRules/ignorePaths), --sarif, and --github-summary output', () => {
+    const cfgPath = path.join(TMP_CLI_OUT_DIR, '.actionsdiet.json');
+    const sarifOutPath = path.join(TMP_CLI_OUT_DIR, 'actionsdiet-cli.sarif');
+    const stepSummaryPath = path.join(TMP_CLI_OUT_DIR, 'github-step-summary.md');
+    fs.mkdirSync(TMP_CLI_OUT_DIR, { recursive: true });
+    fs.writeFileSync(
+      cfgPath,
+      JSON.stringify(
+        {
+          ignoreRules: ['AD001', 'AD003'],
+          ignorePaths: ['nightly-cron.yml'],
+          estimatedMonthlyRuns: 240,
+        },
+        null,
+        2
+      ),
+      'utf8'
+    );
+
+    const res = runCliSubprocess(
+      [
+        'lint',
+        path.join(SAMPLES_DIR, 'workflows'),
+        '--config',
+        cfgPath,
+        '--sarif',
+        sarifOutPath,
+        '--github-summary',
+        '--json',
+      ],
+      { env: { GITHUB_STEP_SUMMARY: stepSummaryPath } }
+    );
+    assert.equal(res.status, 0, `CLI lint with config/sarif/summary failed: ${res.stderr}`);
+    const data = JSON.parse(res.stdout);
+    assert.equal(data.ok, true);
+    assert.equal(data.summary.filesScanned, 3, 'nightly-cron.yml must be excluded via ignorePaths');
+    const allRuleIds = data.files.flatMap((f) => f.findings.map((item) => item.ruleId));
+    assert.equal(allRuleIds.includes('AD001'), false, 'AD001 must be suppressed via ignoreRules');
+    assert.equal(allRuleIds.includes('AD003'), false, 'AD003 must be suppressed via ignoreRules');
+    assert.ok(allRuleIds.length > 0, 'Other rules must remain active');
+
+    // Verify SARIF file written on disk
+    assert.ok(fs.existsSync(sarifOutPath));
+    const sarif = JSON.parse(fs.readFileSync(sarifOutPath, 'utf8'));
+    assert.equal(sarif.version, '2.1.0');
+    assert.equal(sarif.runs[0].results.some((r) => r.ruleId === 'AD001' || r.ruleId === 'AD003'), false);
+
+    // Verify $GITHUB_STEP_SUMMARY Markdown table written cleanly
+    assert.ok(fs.existsSync(stepSummaryPath));
+    const md = fs.readFileSync(stepSummaryPath, 'utf8');
+    assert.ok(md.includes('### ActionsDiet Workflow Audit Summary'));
+    assert.ok(md.includes('| Workflow | Score | Critical | High | Medium | Low | Est. Save/mo |'));
+    assert.ok(md.includes('ci-bloated.yml'));
+    assert.equal(md.includes('nightly-cron.yml'), false);
+    assert.ok(md.includes('SARIF 2.1.0 Report'));
+  });
+
+  it('19. action.yml manifest is valid composite YAML targeting src/cli/actionsdiet-cli.mjs with zero npm install', () => {
+    assert.ok(fs.existsSync(ACTION_YML_PATH), `action.yml missing at ${ACTION_YML_PATH}`);
+    const raw = fs.readFileSync(ACTION_YML_PATH, 'utf8');
+    assert.ok(raw.includes("using: 'composite'") || raw.includes('using: composite'));
+    assert.ok(raw.includes('--github-summary'));
+    assert.ok(raw.includes('--sarif'));
+    assert.ok(raw.includes('--config'));
+    assert.ok(raw.includes('--fail-on'));
+    assert.equal(/npm\s+install/i.test(raw), false);
+  });
+
+  it('20. scripts/build-pages.mjs builds self-contained dist-pages/ with zero broken ESM imports and cleans up', () => {
+    assert.ok(fs.existsSync(BUILD_PAGES_SCRIPT), `build-pages.mjs missing at ${BUILD_PAGES_SCRIPT}`);
+    try {
+      const stdout = execFileSync(process.execPath, [BUILD_PAGES_SCRIPT], {
+        cwd: ROOT_DIR,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      assert.ok(stdout.includes('[build-pages]'), `Unexpected build output: ${stdout}`);
+
+      // Required top-level bundle assets
+      for (const rel of [
+        '.nojekyll',
+        'index.html',
+        'styles.css',
+        'favicon.svg',
+        'app.mjs',
+        'browser-backend.mjs',
+        'samples/manifest.json',
+        'samples/saas-team-runs.json',
+        'samples/monorepo-billing.csv',
+        'engine/sha256.mjs',
+        'engine/workflow-auditor.mjs',
+        'engine/patch-generator.mjs',
+        'engine/billing-analyzer.mjs',
+        'engine/runner-simulator.mjs',
+        'engine/report-exporter.mjs',
+      ]) {
+        assert.ok(fs.existsSync(path.join(DIST_PAGES_DIR, rel)), `Missing dist-pages/${rel}`);
+      }
+
+      // Verify static index.html bootstrap injection & relative paths
+      const html = fs.readFileSync(path.join(DIST_PAGES_DIR, 'index.html'), 'utf8');
+      assert.ok(html.includes('window.__ACTIONSDIET_STATIC__ = true;'));
+      assert.ok(html.includes('src="./browser-backend.mjs"'));
+      assert.ok(html.includes('src="./app.mjs"'));
+      assert.ok(html.indexOf('./browser-backend.mjs') < html.indexOf('./app.mjs'));
+
+      // Verify every built .mjs file passes node --check, has zero node:* imports, and zero broken relative imports
+      const builtMjsFiles = [
+        path.join(DIST_PAGES_DIR, 'app.mjs'),
+        path.join(DIST_PAGES_DIR, 'browser-backend.mjs'),
+        ...fs
+          .readdirSync(path.join(DIST_PAGES_DIR, 'engine'))
+          .filter((f) => f.endsWith('.mjs'))
+          .map((f) => path.join(DIST_PAGES_DIR, 'engine', f)),
+      ];
+      const relImportRe = /(?:import|export)\s+(?:[\s\S]*?\s+from\s+)?['"](\.\.?\/[^'"]+)['"]/g;
+      const nodeImportRe = /(?:from\s+['"]node:|import\s*\(\s*['"]node:|require\s*\(\s*['"]node:)/;
+
+      for (const filePath of builtMjsFiles) {
+        execFileSync(process.execPath, ['--check', filePath], { stdio: 'pipe' });
+        const src = fs.readFileSync(filePath, 'utf8');
+        assert.equal(nodeImportRe.test(src), false, `dist-pages file contains node:* import: ${filePath}`);
+        for (const match of src.matchAll(relImportRe)) {
+          const target = path.resolve(path.dirname(filePath), match[1]);
+          assert.ok(
+            fs.existsSync(target) && target.startsWith(DIST_PAGES_DIR),
+            `Broken relative import "${match[1]}" in ${path.relative(DIST_PAGES_DIR, filePath)}`
+          );
+        }
+      }
+    } finally {
+      fs.rmSync(DIST_PAGES_DIR, { recursive: true, force: true });
+    }
+    assert.equal(fs.existsSync(DIST_PAGES_DIR), false, 'dist-pages/ must be cleaned up after build verification');
   });
 });

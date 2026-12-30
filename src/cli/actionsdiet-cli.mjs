@@ -7,6 +7,7 @@ import { auditWorkflowYaml } from '../engine/workflow-auditor.mjs';
 import { generateWorkflowPatch, createUnifiedDiff } from '../engine/patch-generator.mjs';
 import {
   DEFAULT_RUNNER_RATES,
+  sanitizeRunnerRates,
   parseBillingCsv,
   parseRunsJson,
   analyzeJobRuns,
@@ -16,10 +17,10 @@ import { validateRepoSlug, fetchGitHubRepoData } from '../engine/github-fetcher.
 import {
   generateMarkdownAuditReport,
   generateCombinedPatchBundle,
+  generateSarifReport,
 } from '../engine/report-exporter.mjs';
-import { createDatabase } from '../server/db.mjs';
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 
 const SEVERITY_RANK = {
   critical: 4,
@@ -83,7 +84,7 @@ function parseCliArgs(argv) {
       continue;
     }
     const key = arg.slice(2);
-    const booleanFlags = new Set(['json', 'self-hosted-fee', 'save-db', 'help', 'version']);
+    const booleanFlags = new Set(['json', 'self-hosted-fee', 'save-db', 'github-summary', 'help', 'version']);
     if (booleanFlags.has(key)) {
       flags[key] = true;
     } else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) {
@@ -138,7 +139,184 @@ function extractParsedJobs(parsed) {
   return [];
 }
 
-function loadJobsFromFile(filePath) {
+function globToRegExp(pattern) {
+  const normalized = String(pattern || '').trim().replace(/\\/g, '/').replace(/^\.\//, '');
+  let regexStr = '^';
+  for (let i = 0; i < normalized.length; i += 1) {
+    const ch = normalized[i];
+    if (ch === '*' && normalized[i + 1] === '*') {
+      if (normalized[i + 2] === '/') {
+        regexStr += '(?:.*/)?';
+        i += 2;
+      } else {
+        regexStr += '.*';
+        i += 1;
+      }
+    } else if (ch === '*') {
+      regexStr += '[^/]*';
+    } else if (ch === '?') {
+      regexStr += '[^/]';
+    } else if ('\\^$.|+()[]{}'.includes(ch)) {
+      regexStr += '\\' + ch;
+    } else {
+      regexStr += ch;
+    }
+  }
+  regexStr += '$';
+  return new RegExp(regexStr, 'i');
+}
+
+function shouldIgnoreWorkflowPath(relPath, filename, ignorePaths = []) {
+  if (!Array.isArray(ignorePaths) || ignorePaths.length === 0) return false;
+  const cleanRel = String(relPath || '').replace(/\\/g, '/').replace(/^\.\//, '');
+  const cleanFile = String(filename || '');
+
+  for (const rawPattern of ignorePaths) {
+    const pat = String(rawPattern || '').trim().replace(/\\/g, '/').replace(/^\.\//, '');
+    if (!pat) continue;
+    if (pat === cleanRel || pat === cleanFile) return true;
+    const re = globToRegExp(pat);
+    if (re.test(cleanRel) || re.test(cleanFile)) return true;
+    if (!pat.includes('/') && !pat.includes('*') && cleanRel.endsWith(`/${pat}`)) return true;
+  }
+  return false;
+}
+
+function loadConfig(flags = {}) {
+  const explicitPath =
+    flags.config && typeof flags.config === 'string' && flags.config.trim()
+      ? flags.config.trim()
+      : null;
+  const defaultPath = path.resolve('.actionsdiet.json');
+
+  let resolvedPath = null;
+  if (explicitPath) {
+    const candidate = path.resolve(explicitPath);
+    if (!fs.existsSync(candidate)) {
+      throw new Error(`Config file not found: ${explicitPath}`);
+    }
+    resolvedPath = candidate;
+  } else if (fs.existsSync(defaultPath) && fs.statSync(defaultPath).isFile()) {
+    resolvedPath = defaultPath;
+  }
+
+  if (!resolvedPath) {
+    return {
+      configPath: null,
+      ignoreRules: [],
+      ignorePaths: [],
+      estimatedMonthlyRuns: undefined,
+      rates: DEFAULT_RUNNER_RATES,
+    };
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(fs.readFileSync(resolvedPath, 'utf8'));
+  } catch (err) {
+    throw new Error(`Invalid JSON in config file (${resolvedPath}): ${err.message}`);
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`Config file must contain a JSON object: ${resolvedPath}`);
+  }
+
+  const ignoreRules = Array.isArray(parsed.ignoreRules)
+    ? parsed.ignoreRules.map((r) => String(r || '').trim().toUpperCase()).filter(Boolean)
+    : [];
+  const ignorePaths = Array.isArray(parsed.ignorePaths)
+    ? parsed.ignorePaths.map((p) => String(p || '').trim()).filter(Boolean)
+    : [];
+  const rawMonthlyRuns = Number(parsed.estimatedMonthlyRuns);
+  const estimatedMonthlyRuns =
+    Number.isFinite(rawMonthlyRuns) && rawMonthlyRuns > 0 ? rawMonthlyRuns : undefined;
+  const rates =
+    parsed.rates && typeof parsed.rates === 'object'
+      ? sanitizeRunnerRates(parsed.rates)
+      : DEFAULT_RUNNER_RATES;
+
+  return {
+    configPath: resolvedPath,
+    ignoreRules,
+    ignorePaths,
+    estimatedMonthlyRuns,
+    rates,
+  };
+}
+
+function escapeMdCell(value) {
+  return String(value ?? '')
+    .replace(/\r?\n/g, ' ')
+    .replace(/\|/g, '\\|')
+    .trim();
+}
+
+function buildGitHubStepSummaryMarkdown({
+  auditedFiles,
+  avgScore,
+  totalFindings,
+  bySeverity,
+  totalSavings,
+  failOn,
+  failedGate,
+  sarifFile,
+}) {
+  const statusLabel = failedGate
+    ? `FAILED (\`--fail-on ${failOn}\`)`
+    : totalFindings === 0
+      ? 'PASSED (0 findings)'
+      : 'PASSED';
+
+  const lines = [
+    '### ActionsDiet Workflow Audit Summary',
+    '',
+    `- **Status**: ${statusLabel}`,
+    `- **Workflows Scanned**: ${auditedFiles.length} | **Avg Health Score**: **${avgScore}/100**`,
+    `- **Findings**: **${totalFindings}** (Critical: ${bySeverity.critical}, High: ${bySeverity.high}, Medium: ${bySeverity.medium}, Low: ${bySeverity.low})`,
+    `- **Estimated Monthly Savings**: **${fmtUsd(totalSavings)}/mo**`,
+  ];
+  if (sarifFile) {
+    lines.push(`- **SARIF 2.1.0 Report**: \`${sarifFile}\``);
+  }
+  lines.push(
+    '',
+    '| Workflow | Score | Critical | High | Medium | Low | Est. Save/mo |',
+    '| --- | ---: | ---: | ---: | ---: | ---: | ---: |'
+  );
+
+  for (const f of auditedFiles) {
+    lines.push(
+      `| \`${escapeMdCell(f.path)}\` | ${f.score}/100 | ${f.counts.critical} | ${f.counts.high} | ${f.counts.medium} | ${f.counts.low} | ${fmtUsd(f.estMonthlySavingsUsd)} |`
+    );
+  }
+
+  const flatFindings = [];
+  for (const f of auditedFiles) {
+    for (const item of f.findings) {
+      flatFindings.push({ path: f.path, ...item });
+    }
+  }
+  if (flatFindings.length > 0) {
+    lines.push(
+      '',
+      '#### Top Findings',
+      '',
+      '| Severity | Rule | Workflow | Line | Finding |',
+      '| --- | --- | --- | ---: | --- |'
+    );
+    for (const item of flatFindings.slice(0, 20)) {
+      const label = item.titleEn || item.title || item.messageEn || item.message || '';
+      lines.push(
+        `| **${escapeMdCell(String(item.severity || 'medium').toUpperCase())}** | \`${escapeMdCell(item.ruleId)}\` | \`${escapeMdCell(item.path)}\` | L${Math.max(1, Number(item.line) || 1)} | ${escapeMdCell(label)} |`
+      );
+    }
+  }
+
+  lines.push('');
+  return lines.join('\n');
+}
+
+function loadJobsFromFile(filePath, rates = DEFAULT_RUNNER_RATES) {
   const resolved = path.resolve(filePath);
   if (!fs.existsSync(resolved)) {
     throw new Error(`Input file not found: ${filePath}`);
@@ -149,8 +327,8 @@ function loadJobsFromFile(filePath) {
   const isJson = ext === '.json' || trimmed.startsWith('{') || trimmed.startsWith('[');
   const filename = path.basename(resolved);
   const parsed = isJson
-    ? parseRunsJson(raw, { filename, rates: DEFAULT_RUNNER_RATES })
-    : parseBillingCsv(raw, { filename, rates: DEFAULT_RUNNER_RATES });
+    ? parseRunsJson(raw, { filename, rates })
+    : parseBillingCsv(raw, { filename, rates });
   return {
     resolved,
     format: isJson ? 'runs_json' : 'billing_csv',
@@ -188,14 +366,19 @@ Usage:
 Commands:
   lint <dir-or-file> [options]     Audit workflow YAML files against 18 cost & reliability rules
     --patch-out <dir>              Write unified .patch and patched .yml files to <dir>
+    --sarif <file>                 Write SARIF 2.1.0 report for GitHub Code Scanning
+    --config <path>                Load JSON config (auto-loads .actionsdiet.json if present)
+    --github-summary               Append Markdown summary table to $GITHUB_STEP_SUMMARY
     --fail-on <level>              Exit with code 2 if any finding >= critical|high|medium|low
     --json                         Output structured JSON
 
   analyze <csv-or-json> [options]  Analyze GitHub Billing CSV or Actions Runs JSON
+    --config <path>                Load runner rates from JSON config (auto-loads .actionsdiet.json)
     --export-md <path>             Write a full Markdown executive audit report
     --json                         Output structured JSON
 
   simulate <csv-or-json> [options] Compare 5 runner cost scenarios (GitHub vs per-second vs bare-metal vs self-hosted)
+    --config <path>                Load runner rates from JSON config (auto-loads .actionsdiet.json)
     --self-hosted-fee              Include potential $0.002/min GitHub self-hosted platform fee stress test
     --hardware <usd>               Monthly self-hosted hardware cost in USD (default: 65)
     --per-second-rate <usd>        Per-second cloud runner rate per min equivalent
@@ -213,7 +396,7 @@ Commands:
   help                             Show this help message
 
 Examples:
-  actionsdiet lint .github/workflows --fail-on critical --patch-out ./diet-patches
+  actionsdiet lint .github/workflows --fail-on critical --sarif results.sarif --patch-out ./diet-patches
   actionsdiet analyze samples/saas-team-runs.json --export-md ./audit-report.md
   actionsdiet simulate samples/saas-team-runs.json --self-hosted-fee --hardware 65
   actionsdiet fetch owner/repo --save-db
@@ -234,12 +417,20 @@ async function cmdLint(positionals, flags) {
     }
   }
 
-  const filePaths = collectWorkflowFiles(target);
-  if (filePaths.length === 0) {
+  const config = loadConfig(flags);
+
+  const rawFilePaths = collectWorkflowFiles(target);
+  if (rawFilePaths.length === 0) {
     throw new Error(`No .yml or .yaml workflow files found under: ${target}`);
   }
 
   const cwd = process.cwd();
+  const filePaths = rawFilePaths.filter((fullPath) => {
+    const relPath = path.relative(cwd, fullPath).replace(/\\/g, '/');
+    const filename = path.basename(fullPath);
+    return !shouldIgnoreWorkflowPath(relPath, filename, config.ignorePaths);
+  });
+
   const auditedFiles = [];
   const bySeverity = { critical: 0, high: 0, medium: 0, low: 0 };
   let totalSavings = 0;
@@ -250,7 +441,12 @@ async function cmdLint(positionals, flags) {
     const relPath = path.relative(cwd, fullPath).replace(/\\/g, '/');
     const filename = path.basename(fullPath);
 
-    const audit = auditWorkflowYaml(rawYaml, { filename, path: relPath }) || {};
+    const audit = auditWorkflowYaml(rawYaml, {
+      filename,
+      path: relPath,
+      ignoreRules: config.ignoreRules,
+      estimatedMonthlyRuns: config.estimatedMonthlyRuns,
+    }) || {};
     const findings = Array.isArray(audit.findings) ? audit.findings : [];
     const patch = generateWorkflowPatch(rawYaml, audit, { path: relPath }) || {};
     const patchedYaml = String(patch.patchedYaml ?? patch.patched_yaml ?? rawYaml);
@@ -317,8 +513,38 @@ async function cmdLint(positionals, flags) {
     }
   }
 
+  let sarifOutPath = '';
+  if (flags.sarif && typeof flags.sarif === 'string') {
+    sarifOutPath = path.resolve(flags.sarif);
+    fs.mkdirSync(path.dirname(sarifOutPath), { recursive: true });
+    const sarifJson = generateSarifReport(auditedFiles);
+    fs.writeFileSync(sarifOutPath, sarifJson, 'utf8');
+  }
+
   const totalFindings = bySeverity.critical + bySeverity.high + bySeverity.medium + bySeverity.low;
-  const avgScore = Math.round(auditedFiles.reduce((s, f) => s + f.score, 0) / auditedFiles.length);
+  const avgScore =
+    auditedFiles.length > 0
+      ? Math.round(auditedFiles.reduce((s, f) => s + f.score, 0) / auditedFiles.length)
+      : 100;
+
+  if (flags['github-summary'] && process.env.GITHUB_STEP_SUMMARY) {
+    const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+    const summaryDir = path.dirname(summaryPath);
+    if (summaryDir) {
+      fs.mkdirSync(summaryDir, { recursive: true });
+    }
+    const md = buildGitHubStepSummaryMarkdown({
+      auditedFiles,
+      avgScore,
+      totalFindings,
+      bySeverity,
+      totalSavings,
+      failOn,
+      failedGate,
+      sarifFile: flags.sarif && typeof flags.sarif === 'string' ? flags.sarif : '',
+    });
+    fs.appendFileSync(summaryPath, `${md}\n`, 'utf8');
+  }
 
   if (flags.json) {
     console.log(
@@ -327,6 +553,8 @@ async function cmdLint(positionals, flags) {
           ok: !failedGate,
           failedGate,
           failOn,
+          configPath: config.configPath,
+          sarifFile: flags.sarif && typeof flags.sarif === 'string' ? flags.sarif : '',
           summary: {
             filesScanned: auditedFiles.length,
             avgScore,
@@ -386,6 +614,10 @@ async function cmdLint(positionals, flags) {
       for (const p of writtenPatches) console.log(`  - ${p}`);
     }
 
+    if (sarifOutPath) {
+      console.log(`\nSARIF 2.1.0 report written to: ${sarifOutPath}`);
+    }
+
     if (failedGate) {
       console.error(`\nCI Gate FAILED: found findings at or above severity "${failOn}".`);
     }
@@ -402,14 +634,15 @@ async function cmdAnalyze(positionals, flags) {
     throw new Error('Missing <csv-or-json> argument. Example: actionsdiet analyze samples/saas-team-runs.json');
   }
 
-  const { format, jobs } = loadJobsFromFile(inputFile);
-  const analysis = invokeAnalyze(jobs, [], DEFAULT_RUNNER_RATES);
+  const config = loadConfig(flags);
+  const { format, jobs } = loadJobsFromFile(inputFile, config.rates);
+  const analysis = invokeAnalyze(jobs, [], config.rates);
   const s = analysis.summary || {};
 
   if (flags['export-md'] && typeof flags['export-md'] === 'string') {
     const outPath = path.resolve(flags['export-md']);
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
-    const simulation = simulateRunnerCosts(analysis, DEFAULT_SIMULATOR_PARAMS, DEFAULT_RUNNER_RATES);
+    const simulation = simulateRunnerCosts(analysis, DEFAULT_SIMULATOR_PARAMS, config.rates);
     const md = String(
       generateMarkdownAuditReport({ ...analysis, dashboard: analysis, workflows: [], simulation }, [], simulation) || ''
     );
@@ -481,8 +714,9 @@ async function cmdSimulate(positionals, flags) {
     throw new Error('Missing <csv-or-json> argument. Example: actionsdiet simulate samples/saas-team-runs.json');
   }
 
-  const { jobs } = loadJobsFromFile(inputFile);
-  const analysis = invokeAnalyze(jobs, [], DEFAULT_RUNNER_RATES);
+  const config = loadConfig(flags);
+  const { jobs } = loadJobsFromFile(inputFile, config.rates);
+  const analysis = invokeAnalyze(jobs, [], config.rates);
 
   const params = {
     ...(DEFAULT_SIMULATOR_PARAMS || {}),
@@ -494,7 +728,7 @@ async function cmdSimulate(positionals, flags) {
   if (flags['bare-metal-speedup'] !== undefined) params.bareMetalSpeedup = Number(flags['bare-metal-speedup']);
   if (flags['yaml-savings-pct'] !== undefined) params.yamlSavingsPct = Number(flags['yaml-savings-pct']);
 
-  const sim = simulateRunnerCosts(analysis, params, DEFAULT_RUNNER_RATES);
+  const sim = simulateRunnerCosts(analysis, params, config.rates);
 
   if (flags.json) {
     console.log(JSON.stringify({ ok: true, ...sim }, null, 2));
@@ -544,6 +778,7 @@ async function cmdFetch(positionals, flags) {
 
   let savedSummary = null;
   if (flags['save-db']) {
+    const { createDatabase } = await import('../server/db.mjs');
     const db = createDatabase(typeof flags.db === 'string' ? flags.db : undefined);
     try {
       const audited = fetchedWorkflows.length > 0 ? db.upsertWorkflowAudits(repo, fetchedWorkflows) : [];

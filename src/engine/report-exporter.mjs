@@ -1,13 +1,20 @@
 /**
- * ActionsDiet v1.0.0 — Audit Report, CSV Ledger, Patch Bundle & CI Gate Exporter
- * Pure Node.js ESM, zero external dependencies, MIT open source.
+ * ActionsDiet v1.1.0 — Audit Report, CSV Ledger, SARIF 2.1.0, Patch Bundle & CI Gate Exporter
+ * Pure isomorphic ESM, zero external dependencies, MIT open source.
  *
  * Exports:
  *   - generateMarkdownAuditReport(dashboard, workflows, simulation)
  *   - generateJobsCsv(jobs)
  *   - generateCombinedPatchBundle(workflows)
  *   - generateCiGateYaml()
+ *   - generateSarifReport(workflows)
  */
+
+import { RULES } from './workflow-auditor.mjs';
+
+const SARIF_SCHEMA_URI = 'https://json.schemastore.org/sarif-2.1.0.json';
+const TOOL_VERSION = '1.1.0';
+const TOOL_INFO_URI = 'https://github.com/gitdawnlab/actionsdiet';
 
 const UTF8_BOM = '\uFEFF';
 const CRLF = '\r\n';
@@ -220,7 +227,7 @@ export function generateMarkdownAuditReport(dashboard = {}, workflows, simulatio
       '# ActionsDiet — GitHub Actions Cost & Workflow Audit Report',
       '',
       `> **Generated**: ${generatedAt}  `,
-      '> **Engine**: ActionsDiet v1.0.0 (Local-First · Zero Dependencies · MIT Open Source — https://github.com/gitdawnlab/actionsdiet)',
+      '> **Engine**: ActionsDiet v1.1.0 (Local-First · Zero Dependencies · MIT Open Source — https://github.com/gitdawnlab/actionsdiet)',
     ].join('\n')
   );
 
@@ -565,9 +572,115 @@ jobs:
 `;
 }
 
+function mapSeverityToSarifLevel(severity) {
+  const s = String(severity || 'medium').toLowerCase();
+  if (s === 'critical' || s === 'high') return 'error';
+  if (s === 'low') return 'note';
+  return 'warning';
+}
+
+function normalizeSarifUri(rawPath) {
+  return (
+    String(rawPath || '.github/workflows/ci.yml')
+      .replace(/\\/g, '/')
+      .replace(/^(?:\.\/|\/)+/, '') || '.github/workflows/ci.yml'
+  );
+}
+
+/**
+ * Generate a valid SARIF 2.1.0 JSON report compatible with GitHub Code Scanning.
+ *
+ * @param {Array<object>} workflows
+ * @returns {string}
+ */
+export function generateSarifReport(workflows = []) {
+  const wfList = Array.isArray(workflows) ? workflows : [];
+
+  const driverRules = RULES.map((rule) => {
+    const level = mapSeverityToSarifLevel(rule.severity);
+    return {
+      id: rule.id,
+      name: rule.id,
+      shortDescription: { text: rule.titleEn },
+      fullDescription: { text: `${rule.titleEn} (${rule.category} · ${rule.severity})` },
+      defaultConfiguration: { level },
+      properties: {
+        category: rule.category,
+        severity: rule.severity,
+        tags: ['github-actions', 'finops', rule.category],
+        precision: 'high',
+        'problem.severity': level,
+      },
+    };
+  });
+
+  const results = [];
+  for (const wf of wfList) {
+    if (!wf || typeof wf !== 'object') continue;
+    const uri = normalizeSarifUri(wf.path || wf.filename || '.github/workflows/ci.yml');
+    const findings = Array.isArray(wf.findings) ? wf.findings : [];
+    for (const f of findings) {
+      if (!f || typeof f !== 'object') continue;
+      const ruleId = String(f.ruleId || f.rule_id || 'AD000');
+      const level = mapSeverityToSarifLevel(f.severity);
+      const startLine = Math.max(1, Math.floor(num(f.line, 1)));
+      const msgText = String(
+        f.messageEn || f.message || f.titleEn || f.title || f.messageZh || f.titleZh || `Workflow finding (${ruleId})`
+      );
+      const result = {
+        ruleId,
+        level,
+        message: { text: msgText },
+        locations: [
+          {
+            physicalLocation: {
+              artifactLocation: { uri },
+              region: { startLine },
+            },
+          },
+        ],
+      };
+      if (f.fixHintEn || f.estMonthlySavingsUsd !== undefined) {
+        result.properties = {
+          severity: String(f.severity || 'medium').toLowerCase(),
+          autoFixable: Boolean(f.autoFixable),
+          estMonthlySavingsUsd: round2(
+            f.estMonthlySavingsUsd ?? f.estimatedMonthlySavingsUsd ?? f.est_monthly_savings_usd ?? 0
+          ),
+        };
+        if (f.fixHintEn) {
+          result.properties.fixHint = String(f.fixHintEn);
+        }
+      }
+      results.push(result);
+    }
+  }
+
+  const sarif = {
+    $schema: SARIF_SCHEMA_URI,
+    version: '2.1.0',
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: 'ActionsDiet',
+            version: TOOL_VERSION,
+            informationUri: TOOL_INFO_URI,
+            rules: driverRules,
+          },
+        },
+        results,
+      },
+    ],
+  };
+
+  return `${JSON.stringify(sarif, null, 2)}\n`;
+}
+
 export default {
   generateMarkdownAuditReport,
   generateJobsCsv,
   generateCombinedPatchBundle,
   generateCiGateYaml,
+  generateSarifReport,
 };

@@ -1,0 +1,120 @@
+name: 'ActionsDiet — GitHub Actions Cost & Workflow Auditor'
+description: 'Zero-dependency GitHub Actions workflow cost & reliability linter with SARIF 2.1.0 output, .actionsdiet.json support, and PR step summaries.'
+author: 'gitdawnlab'
+
+branding:
+  icon: 'scissors'
+  color: 'blue'
+
+inputs:
+  path:
+    description: 'Workflow file or directory to audit'
+    required: false
+    default: '.github/workflows'
+  fail-on:
+    description: 'Exit with code 2 when any finding meets or exceeds severity (critical|high|medium|low)'
+    required: false
+    default: ''
+  sarif-file:
+    description: 'Optional output path for SARIF 2.1.0 results (for GitHub Code Scanning upload)'
+    required: false
+    default: ''
+  config:
+    description: 'Path to optional .actionsdiet.json configuration file'
+    required: false
+    default: '.actionsdiet.json'
+  step-summary:
+    description: 'Write Markdown audit summary table to $GITHUB_STEP_SUMMARY (true|false)'
+    required: false
+    default: 'true'
+
+outputs:
+  score:
+    description: 'Average workflow health score (0-100)'
+    value: ${{ steps.audit.outputs.score }}
+  findings-count:
+    description: 'Total number of findings across scanned workflows'
+    value: ${{ steps.audit.outputs.findings-count }}
+  critical-count:
+    description: 'Count of critical-severity findings'
+    value: ${{ steps.audit.outputs.critical-count }}
+  high-count:
+    description: 'Count of high-severity findings'
+    value: ${{ steps.audit.outputs.high-count }}
+  sarif-file:
+    description: 'Path to the generated SARIF 2.1.0 file (empty when sarif-file input is not set)'
+    value: ${{ steps.audit.outputs.sarif-file }}
+
+runs:
+  using: 'composite'
+  steps:
+    - id: audit
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_STEP_SUMMARY: ${{ inputs.step-summary }}
+      run: |
+        set +e
+        ARGS=("lint" "$INPUT_PATH" "--json")
+        if [ -n "$INPUT_FAIL_ON" ]; then
+          ARGS+=("--fail-on" "$INPUT_FAIL_ON")
+        fi
+        if [ -n "$INPUT_SARIF_FILE" ]; then
+          ARGS+=("--sarif" "$INPUT_SARIF_FILE")
+        fi
+        if [ -n "$INPUT_CONFIG" ] && [ -f "$INPUT_CONFIG" ]; then
+          ARGS+=("--config" "$INPUT_CONFIG")
+        fi
+        if [ "$INPUT_STEP_SUMMARY" = "true" ]; then
+          ARGS+=("--github-summary")
+        fi
+
+        TMP_JSON="$(mktemp)"
+        node "${{ github.action_path }}/src/cli/actionsdiet-cli.mjs" "${ARGS[@]}" > "$TMP_JSON"
+        EXIT_CODE=$?
+
+        node -e '
+          const fs = require("node:fs");
+          const raw = fs.readFileSync(process.argv[1], "utf8").trim();
+          const outFile = process.env.GITHUB_OUTPUT;
+          const sarifInput = process.env.INPUT_SARIF_FILE || "";
+          if (!raw) process.exit(0);
+          let data;
+          try {
+            data = JSON.parse(raw);
+          } catch {
+            console.log(raw);
+            process.exit(0);
+          }
+          const s = data.summary || {};
+          const sev = s.bySeverity || {};
+          const resolvedSarif = data.sarifFile || sarifInput;
+          if (outFile) {
+            const lines = [
+              `score=${s.avgScore ?? 100}`,
+              `findings-count=${s.totalFindings ?? 0}`,
+              `critical-count=${sev.critical ?? 0}`,
+              `high-count=${sev.high ?? 0}`,
+              `sarif-file=${resolvedSarif}`,
+            ];
+            fs.appendFileSync(outFile, lines.join("\n") + "\n", "utf8");
+          }
+          console.log(
+            `ActionsDiet v1.1.0: ${s.filesScanned ?? 0} workflow(s) | Avg Score: ${s.avgScore ?? 100}/100 | Findings: ${s.totalFindings ?? 0} (C:${sev.critical ?? 0} H:${sev.high ?? 0} M:${sev.medium ?? 0} L:${sev.low ?? 0})`
+          );
+          for (const file of data.files || []) {
+            console.log(`  - ${file.path}: ${file.score}/100 (${(file.findings || []).length} finding(s))`);
+            for (const item of file.findings || []) {
+              const level = item.severity === "critical" || item.severity === "high" ? "error" : "warning";
+              const title = String(item.titleEn || item.title || item.ruleId || "Finding").replace(/\r?\n/g, " ");
+              const msg = String(item.messageEn || item.message || title).replace(/\r?\n/g, " ");
+              const line = Math.max(1, Number(item.line) || 1);
+              console.log(`::${level} file=${file.path},line=${line},title=${item.ruleId} ${title}::${msg}`);
+            }
+          }
+        ' "$TMP_JSON"
+        rm -f "$TMP_JSON"
+        exit "$EXIT_CODE"

@@ -14,6 +14,9 @@ data/*.pid
 exports/*
 !exports/.gitkeep
 
+# Static GitHub Pages build output
+dist-pages/
+
 # Environment files
 .env
 .env.*

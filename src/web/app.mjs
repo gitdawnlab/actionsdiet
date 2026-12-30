@@ -1,4 +1,4 @@
-// ActionsDiet v1.0.0 — Frontend Application (Vanilla ESM, Zero Dependencies, MIT)
+// ActionsDiet v1.1.0 — Frontend Application (Vanilla ESM, Zero Dependencies, MIT)
 // Precision CI FinOps & GitHub Actions Audit Workbench
 
 const DEFAULT_CI_GATE_YAML = `name: ActionsDiet CI Budget Gate
@@ -11,17 +11,21 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: actionsdiet-gate-\${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   workflow-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: gitdawnlab/actionsdiet@v1
         with:
-          node-version: "24"
-      - name: Lint GitHub Actions workflows for cost leaks
-        run: npx actionsdiet lint .github/workflows --fail-on critical
+          path: .github/workflows
+          fail-on: critical
+          sarif-file: actionsdiet.sarif
 `;
 
 const SAMPLE_BLOATED_YAML = `name: CI
@@ -77,11 +81,15 @@ const I18N = {
     btnSettings: "Runner Rates",
     btnResetDb: "Reset DB",
     healthOnline: "Local SQLite Online",
+    healthOnlineStatic: "Browser Sandbox Online",
     healthOffline: "Backend Unreachable",
     healthChecking: "Connecting...",
     pillLocalSqlite: "100% Local SQLite",
+    pillBrowserStatic: "100% Client-Side Browser",
     pillMit: "MIT Open Source",
     pillZeroUpload: "Zero Cloud Upload",
+    staticModeBanner:
+      "Live Browser Playground — All YAML auditing, billing math, and patches run 100% locally in your browser (localStorage). Zero data leaves your device.",
     pillWorkflows: "{n} Workflows",
     pillJobs: "{n} Jobs",
     dbMetaSummary: "{workflows} workflows · {jobs} jobs · {findings} findings",
@@ -306,6 +314,8 @@ const I18N = {
     expPatchDesc: "Single merge-ready Unified Diff containing all auto-generated workflow optimizations.",
     expBackupTitle: "Full Local Database Backup (JSON)",
     expBackupDesc: "Complete snapshot of repositories, audited workflows, job runs, batches, and rate settings.",
+    expSarifTitle: "GitHub Code Scanning SARIF (SARIF 2.1.0)",
+    expSarifDesc: "Standard SARIF 2.1.0 findings report compatible with GitHub Security / Code Scanning and IDE linters.",
     expBtnDownload: "Download",
     expBtnSaveDisk: "Save to exports/",
     expSavedAt: "Saved to: {path}",
@@ -408,11 +418,15 @@ const I18N = {
     btnSettings: "费率设置",
     btnResetDb: "清空库",
     healthOnline: "本地 SQLite 正常",
+    healthOnlineStatic: "浏览器本地沙箱在线",
     healthOffline: "后端连接断开",
     healthChecking: "连接中...",
     pillLocalSqlite: "100% 本地 SQLite",
+    pillBrowserStatic: "100% 浏览器本地运行",
     pillMit: "MIT 开源免费",
     pillZeroUpload: "零云端上传",
+    staticModeBanner:
+      "浏览器在线演练模式 — 全部 YAML 体检、账单取整核算与补丁生成均 100% 在浏览器本地（localStorage）运行，零数据上传。",
     pillWorkflows: "{n} 个工作流",
     pillJobs: "{n} 条跑批",
     dbMetaSummary: "{workflows} 工作流 · {jobs} 跑批 · {findings} 病灶",
@@ -637,6 +651,8 @@ const I18N = {
     expPatchDesc: "汇总全部已审计工作流的 Unified Diff 补丁，一键 git apply 落地瘦身。",
     expBackupTitle: "SQLite 完整 JSON 备份",
     expBackupDesc: "包含全部仓库、审计工作流、跑批明细、导入批次与本地自定义费率快照。",
+    expSarifTitle: "GitHub Code Scanning 告警报告 (SARIF 2.1.0)",
+    expSarifDesc: "标准 SARIF 2.1.0 静态扫描结果，可直接上传至 GitHub Security / Code Scanning 与 IDE 集成。",
     expBtnDownload: "浏览器下载",
     expBtnSaveDisk: "归档到 exports/",
     expSavedAt: "已归档至：{path}",
@@ -780,7 +796,7 @@ function safeUrl(raw) {
   if (!raw || typeof raw !== "string") return "#";
   const trimmed = raw.trim();
   if (!trimmed) return "#";
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed;
+  if ((trimmed.startsWith("/") && !trimmed.startsWith("//")) || trimmed.startsWith("./")) return trimmed;
   try {
     const parsed = new URL(trimmed, window.location.origin);
     if (parsed.protocol === "https:" || parsed.protocol === "http:") {
@@ -790,6 +806,18 @@ function safeUrl(raw) {
   } catch {
     return "#";
   }
+}
+
+function isStaticBrowserMode() {
+  return state.health?.mode === "browser-static" || window.__ACTIONSDIET_STATIC__ === true;
+}
+
+function apiUrl(endpoint) {
+  if (typeof endpoint !== "string") return endpoint;
+  if (window.__ACTIONSDIET_STATIC__ === true && endpoint.startsWith("/api/")) {
+    return `.${endpoint}`;
+  }
+  return endpoint;
 }
 
 function num(val, fallback = 0) {
@@ -1616,7 +1644,7 @@ async function apiJson(url, options = {}) {
     opts.headers["Content-Type"] = "application/json";
     opts.body = typeof options.body === "string" ? options.body : JSON.stringify(options.body);
   }
-  const res = await fetch(url, opts);
+  const res = await fetch(apiUrl(url), opts);
   const text = await res.text();
   let data = null;
   if (text) {
@@ -1833,6 +1861,7 @@ function syncShellUI() {
     badgeImports.hidden = jobsCount <= 0;
   }
 
+  const staticMode = isStaticBrowserMode();
   const healthDot = $("health-dot");
   const healthText = $("health-text");
   const dbMeta = $("db-meta");
@@ -1842,7 +1871,9 @@ function syncShellUI() {
       healthDot.classList.add("ok", "healthy");
       healthDot.classList.remove("error");
     }
-    if (healthText) healthText.textContent = `${t("healthOnline")} · v${state.health.version || "1.0.0"}`;
+    if (healthText) {
+      healthText.textContent = `${t(staticMode ? "healthOnlineStatic" : "healthOnline")} · v${state.health.version || "1.1.0"}`;
+    }
     if (dbMeta) {
       dbMeta.textContent =
         wfCount > 0 || jobsCount > 0
@@ -1864,8 +1895,11 @@ function syncShellUI() {
   // Top Meta Pills
   const pillsEl = $("top-meta-pills");
   if (pillsEl) {
+    const runtimePill = staticMode
+      ? `<span class="ad-meta-pill ad-meta-pill-static">${escapeHtml(t("pillBrowserStatic"))}</span>`
+      : `<span class="ad-meta-pill ad-meta-pill-brand">${escapeHtml(t("pillLocalSqlite"))}</span>`;
     pillsEl.innerHTML = [
-      `<span class="ad-meta-pill ad-meta-pill-brand">${escapeHtml(t("pillLocalSqlite"))}</span>`,
+      runtimePill,
       `<span class="ad-meta-pill ad-meta-pill-mit">${escapeHtml(t("pillMit"))}</span>`,
       `<span class="ad-meta-pill">${escapeHtml(t("pillWorkflows", { n: fmtInt(wfCount) }))}</span>`,
       `<span class="ad-meta-pill">${escapeHtml(t("pillJobs", { n: fmtInt(jobsCount) }))}</span>`,
@@ -2017,7 +2051,7 @@ async function refreshSimulator(usePost = false, updateRegionOnly = false) {
 async function ensureCiGateYaml() {
   if (state.ciGateYaml) return;
   try {
-    const res = await fetch("/api/export/ci-gate.yml");
+    const res = await fetch(apiUrl("/api/export/ci-gate.yml"));
     if (res.ok) {
       const text = await res.text();
       if (text.trim()) {
@@ -3279,10 +3313,12 @@ function renderSimulatorView() {
 // ---------------- View 6: Exports, Backup Restore & CI Gate ----------------
 
 function renderExportsView() {
+  const staticMode = isStaticBrowserMode();
   const exportDefs = [
     { key: "report", endpoint: "/api/export/report.md", filename: "actionsdiet-audit-report.md", title: t("expReportTitle"), desc: t("expReportDesc") },
     { key: "csv", endpoint: "/api/export/jobs.csv", filename: "actionsdiet-jobs.csv", title: t("expCsvTitle"), desc: t("expCsvDesc") },
     { key: "patch", endpoint: "/api/export/patches.patch", filename: "actionsdiet-patches.patch", title: t("expPatchTitle"), desc: t("expPatchDesc") },
+    { key: "sarif", endpoint: "/api/export/results.sarif", filename: "actionsdiet-results.sarif", title: t("expSarifTitle"), desc: t("expSarifDesc") },
     { key: "backup", endpoint: "/api/export/backup.json", filename: "actionsdiet-backup.json", title: t("expBackupTitle"), desc: t("expBackupDesc") },
   ];
 
@@ -3306,7 +3342,11 @@ function renderExportsView() {
                 </div>
                 <div class="ad-row">
                   <button type="button" class="ad-btn ad-btn-sm ad-btn-primary" data-action="export-download" data-endpoint="${escapeHtml(e.endpoint)}" data-filename="${escapeHtml(e.filename)}">${escapeHtml(t("expBtnDownload"))}</button>
-                  <button type="button" class="ad-btn ad-btn-sm" data-action="export-save" data-key="${escapeHtml(e.key)}" data-endpoint="${escapeHtml(e.endpoint)}">${escapeHtml(t("expBtnSaveDisk"))}</button>
+                  ${
+                    staticMode
+                      ? ""
+                      : `<button type="button" class="ad-btn ad-btn-sm" data-action="export-save" data-key="${escapeHtml(e.key)}" data-endpoint="${escapeHtml(e.endpoint)}">${escapeHtml(t("expBtnSaveDisk"))}</button>`
+                  }
                 </div>
               </article>
             `
@@ -3337,7 +3377,11 @@ function renderExportsView() {
           <div class="ad-row">
             <button type="button" class="ad-btn ad-btn-sm ad-btn-primary" data-action="copy-ci-gate">${escapeHtml(t("gateCopyBtn"))}</button>
             <button type="button" class="ad-btn ad-btn-sm" data-action="export-download" data-endpoint="/api/export/ci-gate.yml" data-filename="actionsdiet-gate.yml">${escapeHtml(t("gateDownloadBtn"))}</button>
-            <button type="button" class="ad-btn ad-btn-sm" data-action="export-save" data-key="cigate" data-endpoint="/api/export/ci-gate.yml">${escapeHtml(t("gateSaveBtn"))}</button>
+            ${
+              staticMode
+                ? ""
+                : `<button type="button" class="ad-btn ad-btn-sm" data-action="export-save" data-key="cigate" data-endpoint="/api/export/ci-gate.yml">${escapeHtml(t("gateSaveBtn"))}</button>`
+            }
           </div>
         </div>
         ${
@@ -3358,29 +3402,35 @@ function renderCurrentView() {
   const container = $("view-container");
   if (!container) return;
 
+  const staticBannerHtml = isStaticBrowserMode()
+    ? `<div class="ad-static-banner" role="note"><span class="ad-static-dot" aria-hidden="true"></span><span>${escapeHtml(t("staticModeBanner"))}</span></div>`
+    : "";
+
+  let viewHtml = "";
   switch (state.view) {
     case "overview":
-      container.innerHTML = renderOverviewView();
+      viewHtml = renderOverviewView();
       break;
     case "workflows":
-      container.innerHTML = renderWorkflowsView();
+      viewHtml = renderWorkflowsView();
       break;
     case "radar":
-      container.innerHTML = renderRadarView();
+      viewHtml = renderRadarView();
       break;
     case "imports":
-      container.innerHTML = renderImportsView();
+      viewHtml = renderImportsView();
       break;
     case "simulator":
-      container.innerHTML = renderSimulatorView();
+      viewHtml = renderSimulatorView();
       break;
     case "exports":
-      container.innerHTML = renderExportsView();
+      viewHtml = renderExportsView();
       break;
     default:
       state.view = "overview";
-      container.innerHTML = renderOverviewView();
+      viewHtml = renderOverviewView();
   }
+  container.innerHTML = `${staticBannerHtml}${viewHtml}`;
 }
 
 async function switchView(nextView) {
@@ -3880,7 +3930,7 @@ async function handleLocalImportSubmit() {
 
 async function handleExportDownload(endpoint, filename) {
   try {
-    const safeEp = safeUrl(endpoint);
+    const safeEp = safeUrl(apiUrl(endpoint));
     if (safeEp === "#") return;
     const res = await fetch(safeEp);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -3901,7 +3951,7 @@ async function handleExportDownload(endpoint, filename) {
 
 async function handleExportSaveDisk(key, endpoint) {
   try {
-    const safeEp = safeUrl(endpoint);
+    const safeEp = safeUrl(apiUrl(endpoint));
     if (safeEp === "#") return;
     const sep = safeEp.includes("?") ? "&" : "?";
     const res = await fetch(`${safeEp}${sep}save=1`);

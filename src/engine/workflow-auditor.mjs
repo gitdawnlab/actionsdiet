@@ -1,5 +1,5 @@
 /**
- * ActionsDiet v1.0.0 — GitHub Actions YAML Workflow Auditor
+ * ActionsDiet v1.1.0 — GitHub Actions YAML Workflow Auditor
  * Zero external dependencies, pure Node.js ESM.
  *
  * Exports:
@@ -1946,10 +1946,16 @@ export function auditWorkflowYaml(
     filename = 'ci.yml',
     path = '.github/workflows/ci.yml',
     estimatedMonthlyRuns = 120,
+    ignoreRules = [],
   } = {}
 ) {
   const parsed = parseWorkflowYaml(rawYaml);
   const runs = Math.max(1, Number(estimatedMonthlyRuns) || 120);
+  const ignoredRuleSet = new Set(
+    (Array.isArray(ignoreRules) ? ignoreRules : [])
+      .map((r) => String(r || '').trim().toUpperCase())
+      .filter(Boolean)
+  );
   const workflowName = parsed.workflowName || filename;
 
   const jobsSummary = parsed.jobs.map((j) => ({
@@ -2553,8 +2559,13 @@ export function auditWorkflowYaml(
     }
   }
 
+  const activeFindings =
+    ignoredRuleSet.size > 0
+      ? findings.filter((f) => !ignoredRuleSet.has(String(f.ruleId || '').toUpperCase()))
+      : findings;
+
   // Deterministic ordering: severity -> line -> ruleId
-  findings.sort((a, b) => {
+  activeFindings.sort((a, b) => {
     const sDiff = (SEVERITY_RANK[a.severity] ?? 9) - (SEVERITY_RANK[b.severity] ?? 9);
     if (sDiff !== 0) return sDiff;
     if (a.line !== b.line) return a.line - b.line;
@@ -2563,10 +2574,10 @@ export function auditWorkflowYaml(
 
   // Score calculation: 100 - sum(deductions), clamped [0, 100]
   let score = 100;
-  const summary = { critical: 0, high: 0, medium: 0, low: 0, total: findings.length };
+  const summary = { critical: 0, high: 0, medium: 0, low: 0, total: activeFindings.length };
   let totalSavings = 0;
 
-  for (const f of findings) {
+  for (const f of activeFindings) {
     score -= SCORE_DEDUCTION[f.severity] ?? 0;
     if (f.severity in summary) summary[f.severity] += 1;
     totalSavings += f.estMonthlySavingsUsd;
@@ -2580,7 +2591,7 @@ export function auditWorkflowYaml(
     workflowName,
     triggers,
     jobs: jobsSummary,
-    findings,
+    findings: activeFindings,
     score,
     estMonthlySavingsUsd: roundUsd(totalSavings),
     summary,

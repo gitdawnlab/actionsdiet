@@ -919,19 +919,33 @@ export class ActionsDietDb {
       return b.estMonthlySavingsUsd - a.estMonthlySavingsUsd;
     });
 
+    const totalMonthlyCostUsd = round2(baseSummary.totalMonthlyCostUsd ?? 0);
     const roundingTaxUsd = round2(baseSummary.roundingTaxUsd ?? 0);
     const flakyWasteUsd = round2(baseSummary.flakyWasteUsd ?? 0);
-    const yamlSavings = round2(
-      workflows.length > 0 ? estimatedYamlSavingsUsd : (baseSummary.estimatedYamlSavingsUsd ?? 0)
+    const staticYamlProjectionUsd = round2(
+      workflows.length > 0
+        ? estimatedYamlSavingsUsd
+        : (baseSummary.staticYamlProjectionUsd ?? baseSummary.estimatedYamlSavingsUsd ?? 0)
     );
-    const engineHasWorkflowSavings =
-      workflows.length > 0 &&
+    const engineHasWorkflowData =
       Number(baseSummary.workflowCount || 0) === workflows.length &&
-      Number.isFinite(Number(baseSummary.totalRecoverableMonthlyUsd)) &&
-      Number(baseSummary.totalRecoverableMonthlyUsd) > 0;
-    const totalRecoverableMonthlyUsd = engineHasWorkflowSavings
-      ? round2(baseSummary.totalRecoverableMonthlyUsd)
-      : round2(roundingTaxUsd + flakyWasteUsd + yamlSavings);
+      Number.isFinite(Number(baseSummary.totalRecoverableMonthlyUsd));
+
+    let yamlSavings;
+    let totalRecoverableMonthlyUsd;
+    if (engineHasWorkflowData) {
+      yamlSavings = round2(baseSummary.estimatedYamlSavingsUsd ?? 0);
+      totalRecoverableMonthlyUsd = round2(baseSummary.totalRecoverableMonthlyUsd ?? 0);
+    } else if (totalMonthlyCostUsd > 0) {
+      const maxRecoverable = round2(totalMonthlyCostUsd * 0.85);
+      const observedWaste = Math.min(maxRecoverable, round2(roundingTaxUsd + flakyWasteUsd));
+      const yamlHeadroom = round2(Math.max(0, maxRecoverable - observedWaste));
+      yamlSavings = round2(Math.min(staticYamlProjectionUsd, yamlHeadroom));
+      totalRecoverableMonthlyUsd = round2(Math.min(maxRecoverable, observedWaste + yamlSavings));
+    } else {
+      yamlSavings = staticYamlProjectionUsd;
+      totalRecoverableMonthlyUsd = round2(roundingTaxUsd + flakyWasteUsd + yamlSavings);
+    }
     const totalRecoverableAnnualUsd = round2(totalRecoverableMonthlyUsd * 12);
 
     const summary = {
@@ -939,7 +953,7 @@ export class ActionsDietDb {
       totalRuns: Number(baseSummary.totalRuns ?? 0),
       totalActualMinutes: round2(baseSummary.totalActualMinutes ?? 0),
       totalBilledMinutes: round2(baseSummary.totalBilledMinutes ?? 0),
-      totalMonthlyCostUsd: round2(baseSummary.totalMonthlyCostUsd ?? 0),
+      totalMonthlyCostUsd,
       roundingWasteMinutes: round2(baseSummary.roundingWasteMinutes ?? 0),
       roundingTaxUsd,
       roundingTaxPct: round2(baseSummary.roundingTaxPct ?? 0),
@@ -951,6 +965,7 @@ export class ActionsDietDb {
       criticalFindings,
       highFindings,
       totalFindings: allFindings.length,
+      staticYamlProjectionUsd,
       estimatedYamlSavingsUsd: yamlSavings,
       totalRecoverableMonthlyUsd,
       totalRecoverableAnnualUsd,
@@ -1016,7 +1031,7 @@ export class ActionsDietDb {
     return {
       format: 'actionsdiet-backup',
       schemaVersion: 1,
-      appVersion: '1.0.0',
+      appVersion: '1.1.0',
       exportedAt: nowIso(),
       settings,
       app_settings: this.db.prepare('SELECT * FROM app_settings ORDER BY key ASC').all(),

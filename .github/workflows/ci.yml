@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   test:
-    name: Test & CLI Smoke (Node ${{ matrix.node-version }})
+    name: Test, Action Dogfood & Pages Smoke (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -49,10 +49,10 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-npm-${{ matrix.node-version }}-
 
-      - name: Verify ESM syntax across source and test files
+      - name: Verify ESM syntax across source, scripts, and test files
         run: |
           mkdir -p ~/.npm
-          find src tests -type f -name '*.mjs' -print0 | xargs -0 -n 1 node --check
+          find src scripts tests -type f -name '*.mjs' -print0 | xargs -0 -n 1 node --check
 
       - name: Run native Node.js test suite
         run: npm test
@@ -62,8 +62,34 @@ jobs:
           npm run lint:demo
           npm run analyze:demo
 
-      - name: Dogfood ActionsDiet linter on this CI workflow
+      - name: Dogfood ActionsDiet linter on this CI workflow (must score 100/100)
         run: node src/cli/actionsdiet-cli.mjs lint .github/workflows/ci.yml --fail-on low
+
+      - name: Dogfood reusable ActionsDiet Action with SARIF 2.1.0 output
+        id: actionsdiet
+        uses: ./
+        with:
+          path: .github/workflows
+          fail-on: critical
+          sarif-file: /tmp/actionsdiet.sarif
+          step-summary: "true"
+
+      - name: Verify SARIF 2.1.0 output and static GitHub Pages bundle
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const sarif = JSON.parse(fs.readFileSync("/tmp/actionsdiet.sarif", "utf8"));
+            if (sarif.version !== "2.1.0" || !Array.isArray(sarif.runs) || sarif.runs.length === 0) {
+              throw new Error("Invalid SARIF 2.1.0 output");
+            }
+            console.log("SARIF 2.1.0 verified:", sarif.runs[0].results.length, "results");
+          '
+          node scripts/build-pages.mjs
+          test -f dist-pages/index.html
+          test -f dist-pages/.nojekyll
+          test -f dist-pages/browser-backend.mjs
+          test -f dist-pages/engine/sha256.mjs
+          test -f dist-pages/samples/saas-team-runs.json
 
   docker:
     name: Docker Build & Health Probe

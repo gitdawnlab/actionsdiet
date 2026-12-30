@@ -13,10 +13,11 @@ import {
   generateJobsCsv,
   generateCombinedPatchBundle,
   generateCiGateYaml,
+  generateSarifReport,
 } from '../engine/report-exporter.mjs';
 
 export const APP_NAME = 'ActionsDiet';
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 export const MAX_BODY_BYTES = 15 * 1024 * 1024; // 15 MB hard ceiling
 
 const MIME_TYPES = {
@@ -35,6 +36,7 @@ const MIME_TYPES = {
   '.yml': 'text/yaml; charset=utf-8',
   '.yaml': 'text/yaml; charset=utf-8',
   '.patch': 'text/x-diff; charset=utf-8',
+  '.sarif': 'application/sarif+json; charset=utf-8',
   '.woff2': 'font/woff2',
 };
 
@@ -1084,6 +1086,23 @@ export function createRouter({ db, webDir, samplesDir, exportDir, fetchImpl = gl
             headers['Access-Control-Expose-Headers'] = 'X-Saved-Path, Content-Disposition';
           }
           sendBuffer(req, res, 200, yaml, headers);
+          return;
+        }
+
+        if (isRead && pathname === '/api/export/results.sarif') {
+          const workflows = enrichWorkflowsForExport(db.listWorkflows());
+          const sarif = String(generateSarifReport(workflows) || '');
+          const savedPath = maybeSaveExport(resolvedExportDir, 'actionsdiet-results.sarif', sarif, saveFlag);
+          const headers = {
+            'Content-Type': 'application/sarif+json; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="actionsdiet-results.sarif"',
+            'Cache-Control': 'no-store',
+          };
+          if (savedPath) {
+            headers['X-Saved-Path'] = encodeURIComponent(savedPath);
+            headers['Access-Control-Expose-Headers'] = 'X-Saved-Path, Content-Disposition';
+          }
+          sendBuffer(req, res, 200, sarif, headers);
           return;
         }
 

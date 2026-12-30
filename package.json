@@ -1,6 +1,6 @@
 {
   "name": "actionsdiet",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Zero-dependency local-first GitHub Actions billing auditor, whole-minute rounding tax analyzer, 18-rule workflow linter, auto-patch generator, and runner cost simulator.",
   "type": "module",
   "license": "MIT",
@@ -20,6 +20,8 @@
     "cost-optimization",
     "workflow-linter",
     "rounding-tax",
+    "sarif",
+    "github-action",
     "sqlite",
     "zero-dependency"
   ],

@@ -1,10 +1,12 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+import { sha256Hex } from '../src/engine/sha256.mjs';
 import {
   RULES,
   parseWorkflowYaml,
@@ -25,6 +27,7 @@ import {
   generateJobsCsv,
   generateCombinedPatchBundle,
   generateCiGateYaml,
+  generateSarifReport,
 } from '../src/engine/report-exporter.mjs';
 import {
   DEFAULT_RUNNER_RATES,
@@ -43,6 +46,8 @@ import {
 
 const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const SAMPLES_DIR = path.resolve(TESTS_DIR, '../samples');
+const ENGINE_DIR = path.resolve(TESTS_DIR, '../src/engine');
+const ACTION_YML_PATH = path.resolve(TESTS_DIR, '../action.yml');
 
 /**
  * Helper: run a real `git apply --check` and `git apply` inside a reusable or
@@ -1808,17 +1813,19 @@ describe('billing-analyzer: CSV/JSON parsing, flaky detection, analytics & zero-
     assert.throws(() => parseRunsJson({ unexpected: true }), (err) => err.statusCode === 400);
   });
 
-  it('parseRunsJson parses samples/saas-team-runs.json with 220 unique jobs, rounding tax, and flaky retries', () => {
+  it('parseRunsJson parses samples/saas-team-runs.json with 2588 unique jobs, coherent KPIs, rounding tax, and flaky retries', () => {
     const jsonText = fs.readFileSync(path.join(SAMPLES_DIR, 'saas-team-runs.json'), 'utf8');
     const parsed = parseRunsJson(jsonText);
-    assert.equal(parsed.jobs.length, 220);
-    assert.equal(new Set(parsed.jobs.map((j) => j.fingerprint)).size, 220);
+    assert.equal(parsed.jobs.length, 2588);
+    assert.equal(new Set(parsed.jobs.map((j) => j.fingerprint)).size, 2588);
 
     const analysis = analyzeJobRuns(parsed.jobs, []);
-    assert.equal(analysis.summary.totalJobs, 220);
+    assert.equal(analysis.summary.totalJobs, 2588);
+    assert.ok(analysis.summary.totalMonthlyCostUsd > 0);
     assert.ok(analysis.summary.roundingTaxUsd > 0);
     assert.ok(analysis.summary.roundingTaxPct > 0);
     assert.ok(analysis.summary.flakyRetryCount > 0);
+    assert.ok(analysis.summary.totalRecoverableMonthlyUsd <= analysis.summary.totalMonthlyCostUsd);
     assert.ok(analysis.topRoundingOffenders.length > 0);
     assert.ok(analysis.topFlakyJobs.length > 0);
   });
@@ -1925,15 +1932,26 @@ describe('billing-analyzer: CSV/JSON parsing, flaky detection, analytics & zero-
     assert.deepEqual(resA, resB);
 
     // Raw cost = 1*0.006 + 2*0.062 = 0.13 -> scaled 2x = 0.26
+    // Observed-spend calibration caps totalRecoverableMonthlyUsd <= round2(0.26 * 0.85) = 0.22
     assert.equal(resA.summary.totalMonthlyCostUsd, 0.26);
     assert.equal(resA.summary.workflowCount, 1);
     assert.equal(resA.summary.criticalFindings, 1);
     assert.equal(resA.summary.highFindings, 1);
-    assert.equal(resA.summary.estimatedYamlSavingsUsd, 25);
+    assert.equal(resA.summary.staticYamlProjectionUsd, 25);
+    assert.equal(resA.summary.estimatedYamlSavingsUsd, 0.11);
+    assert.equal(resA.summary.totalRecoverableMonthlyUsd, 0.22);
+    assert.ok(resA.summary.totalRecoverableMonthlyUsd <= Math.round(resA.summary.totalMonthlyCostUsd * 0.85 * 100) / 100);
     assert.equal(resA.dailyTrend[0].date, '2026-01-01', 'dailyTrend must be sorted ascending');
     assert.equal(resA.dailyTrend[1].date, '2026-01-02');
     assert.equal(resA.runnerBreakdown[0].tier, 'macos_3c', 'runnerBreakdown sorted by cost desc');
     assert.equal(resA.topFindings[0].ruleId, 'AD001', 'topFindings sorted by severity desc');
+
+    // When 0 job runs exist, full uncalibrated static YAML projection is surfaced
+    const yamlOnly = analyzeJobRuns([], workflows);
+    assert.equal(yamlOnly.summary.totalMonthlyCostUsd, 0);
+    assert.equal(yamlOnly.summary.staticYamlProjectionUsd, 25);
+    assert.equal(yamlOnly.summary.estimatedYamlSavingsUsd, 25);
+    assert.equal(yamlOnly.summary.totalRecoverableMonthlyUsd, 25);
   });
 
   it('analyzeJobRuns guarantees zero NaN on empty, nullish, or zero-cost self-hosted datasets', () => {
@@ -2077,5 +2095,239 @@ describe('runner-simulator: 5-option comparison, $0.002/min stress-test toggle &
       assert.equal(opt.savingsPct, 0);
     }
     assert.ok(!JSON.stringify(emptySim).includes('NaN'));
+  });
+});
+
+// ===========================================================================
+// 8. v1.1.0 Upgrades: Isomorphic SHA-256, Coherent KPI Math, SARIF 2.1.0,
+//    ignoreRules Config, Browser-Safe Engine Purity & Reusable action.yml
+// ===========================================================================
+
+describe('v1.1.0: sha256Hex, KPI coherence, SARIF 2.1.0, ignoreRules & action.yml', () => {
+  it('sha256Hex produces byte-for-byte identical output to node:crypto across edge cases and UTF-8', () => {
+    const vectors = [
+      '',
+      'abc',
+      'ActionsDiet v1.1.0',
+      'a'.repeat(55),
+      'a'.repeat(56),
+      'a'.repeat(63),
+      'a'.repeat(64),
+      'a'.repeat(65),
+      'a'.repeat(128),
+      '中文账单测试 · CI 账单瘦身审计台',
+      'emoji 🚀🔥✂️ + accents café naïve résumé',
+      'job-fingerprint|'.repeat(250),
+    ];
+    for (const input of vectors) {
+      const expected = crypto.createHash('sha256').update(input, 'utf8').digest('hex');
+      const actual = sha256Hex(input);
+      assert.equal(actual, expected, `SHA-256 mismatch for input length ${input.length}`);
+      assert.match(actual, /^[0-9a-f]{64}$/);
+    }
+  });
+
+  it('keeps all 6 browser-safe ESM engine modules 100% free of node:* imports', () => {
+    const browserSafeEngines = [
+      'sha256.mjs',
+      'workflow-auditor.mjs',
+      'patch-generator.mjs',
+      'billing-analyzer.mjs',
+      'runner-simulator.mjs',
+      'report-exporter.mjs',
+    ];
+    const nodeImportRe = /(?:from\s+['"]node:|import\s*\(\s*['"]node:|require\s*\(\s*['"]node:)/;
+    for (const file of browserSafeEngines) {
+      const fullPath = path.join(ENGINE_DIR, file);
+      assert.ok(fs.existsSync(fullPath), `Missing engine module ${file}`);
+      const content = fs.readFileSync(fullPath, 'utf8');
+      assert.equal(nodeImportRe.test(content), false, `Engine ${file} must not import node:*`);
+    }
+  });
+
+  it('maintains coherent KPI math on saas-team-runs.json + all 4 sample workflows (recoverable <= 85% of monthly spend)', () => {
+    const runsRaw = fs.readFileSync(path.join(SAMPLES_DIR, 'saas-team-runs.json'), 'utf8');
+    const parsed = parseRunsJson(runsRaw);
+    const wfDir = path.join(SAMPLES_DIR, 'workflows');
+    const workflows = fs
+      .readdirSync(wfDir)
+      .filter((name) => /\.ya?ml$/i.test(name))
+      .sort()
+      .map((name) => {
+        const content = fs.readFileSync(path.join(wfDir, name), 'utf8');
+        const audit = auditWorkflowYaml(content, { filename: name, path: `.github/workflows/${name}` });
+        return {
+          path: `.github/workflows/${name}`,
+          filename: name,
+          score: audit.score,
+          findings: audit.findings,
+          est_monthly_savings_usd: audit.estMonthlySavingsUsd,
+        };
+      });
+
+    const analysis = analyzeJobRuns(parsed.jobs, workflows);
+    const s = analysis.summary;
+    assert.equal(s.totalJobs, 2588);
+    assert.ok(s.totalMonthlyCostUsd > 300, `Expected realistic SaaS monthly spend > $300, got ${s.totalMonthlyCostUsd}`);
+    assert.ok(s.roundingTaxUsd > 100, `Expected rounding tax > $100, got ${s.roundingTaxUsd}`);
+    assert.ok(s.flakyWasteUsd > 40, `Expected flaky waste > $40, got ${s.flakyWasteUsd}`);
+    assert.ok(s.staticYamlProjectionUsd > 0, 'staticYamlProjectionUsd should reflect raw YAML projection');
+    assert.ok(
+      s.totalRecoverableMonthlyUsd <= s.totalMonthlyCostUsd,
+      `totalRecoverableMonthlyUsd (${s.totalRecoverableMonthlyUsd}) must not exceed totalMonthlyCostUsd (${s.totalMonthlyCostUsd})`
+    );
+    const cap85 = Math.round(s.totalMonthlyCostUsd * 0.85 * 100) / 100;
+    assert.ok(
+      s.totalRecoverableMonthlyUsd <= cap85,
+      `totalRecoverableMonthlyUsd (${s.totalRecoverableMonthlyUsd}) must be <= 85% cap (${cap85})`
+    );
+    assert.ok(!JSON.stringify(analysis).includes('NaN'));
+  });
+
+  it('generateSarifReport outputs valid SARIF 2.1.0 with 18 RULES, severity levels, and file locations', () => {
+    const bloatedYaml = fs.readFileSync(path.join(SAMPLES_DIR, 'workflows', 'ci-bloated.yml'), 'utf8');
+    const audit = auditWorkflowYaml(bloatedYaml, {
+      filename: 'ci-bloated.yml',
+      path: '.github/workflows/ci-bloated.yml',
+    });
+
+    const sarifText = generateSarifReport([
+      {
+        path: '.github/workflows/ci-bloated.yml',
+        findings: audit.findings,
+      },
+    ]);
+    const sarif = JSON.parse(sarifText);
+    assert.equal(sarif.version, '2.1.0');
+    assert.ok(typeof sarif.$schema === 'string' && sarif.$schema.includes('sarif-2.1.0'));
+    assert.equal(sarif.runs.length, 1);
+
+    const driver = sarif.runs[0].tool.driver;
+    assert.equal(driver.name, 'ActionsDiet');
+    assert.equal(driver.rules.length, RULES.length);
+    assert.equal(driver.rules.length, 18);
+
+    const results = sarif.runs[0].results;
+    assert.equal(results.length, audit.findings.length);
+    assert.ok(results.length >= 10);
+    for (const r of results) {
+      assert.match(r.ruleId, /^AD\d{3}$/);
+      assert.ok(['error', 'warning', 'note'].includes(r.level), `Unexpected SARIF level: ${r.level}`);
+      assert.ok(typeof r.message?.text === 'string' && r.message.text.length > 0);
+      const phys = r.locations?.[0]?.physicalLocation;
+      assert.equal(phys?.artifactLocation?.uri, '.github/workflows/ci-bloated.yml');
+      assert.ok(Number.isInteger(phys?.region?.startLine) && phys.region.startLine >= 1);
+    }
+
+    // Explicit severity -> SARIF level mapping check
+    const syntheticSarif = JSON.parse(
+      generateSarifReport([
+        {
+          path: './.github/workflows/map.yml',
+          findings: [
+            { ruleId: 'AD001', severity: 'critical', line: 4, messageEn: 'Crit' },
+            { ruleId: 'AD003', severity: 'high', line: 8, messageEn: 'High' },
+            { ruleId: 'AD011', severity: 'medium', line: 12, messageEn: 'Med' },
+            { ruleId: 'AD017', severity: 'low', line: 16, messageEn: 'Low' },
+          ],
+        },
+      ])
+    );
+    assert.deepEqual(
+      syntheticSarif.runs[0].results.map((r) => r.level),
+      ['error', 'error', 'warning', 'note']
+    );
+    assert.equal(
+      syntheticSarif.runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri,
+      '.github/workflows/map.yml'
+    );
+  });
+
+  it('generateSarifReport handles empty or clean workflows with 0 results cleanly', () => {
+    const emptySarif = JSON.parse(generateSarifReport([]));
+    assert.equal(emptySarif.version, '2.1.0');
+    assert.equal(emptySarif.runs[0].tool.driver.rules.length, 18);
+    assert.deepEqual(emptySarif.runs[0].results, []);
+  });
+
+  it('auditWorkflowYaml supports ignoreRules (case-insensitive) and recalculates score & savings', () => {
+    const sampleYaml = `name: Ignore Rules Test
+on:
+  pull_request:
+    paths-ignore: ['**.md']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install
+      - run: npm test
+`;
+    const baseline = auditWorkflowYaml(sampleYaml, { filename: 'ignore-test.yml' });
+    assert.ok(ruleIdsOf(baseline).includes('AD001'));
+    assert.ok(ruleIdsOf(baseline).includes('AD002'));
+    assert.ok(ruleIdsOf(baseline).includes('AD008'));
+    assert.ok(baseline.score < 100);
+
+    const filtered = auditWorkflowYaml(sampleYaml, {
+      filename: 'ignore-test.yml',
+      ignoreRules: ['ad001', 'AD002'],
+    });
+    assert.equal(ruleIdsOf(filtered).includes('AD001'), false);
+    assert.equal(ruleIdsOf(filtered).includes('AD002'), false);
+    assert.equal(ruleIdsOf(filtered).includes('AD008'), true);
+    assert.ok(filtered.findings.length < baseline.findings.length);
+    assert.ok(filtered.score > baseline.score, `Expected score > ${baseline.score}, got ${filtered.score}`);
+    assert.ok(filtered.estMonthlySavingsUsd < baseline.estMonthlySavingsUsd);
+
+    const allIgnored = auditWorkflowYaml(sampleYaml, {
+      filename: 'ignore-test.yml',
+      ignoreRules: ['AD001', 'AD002', 'AD008'],
+    });
+    assert.equal(allIgnored.findings.length, 0);
+    assert.equal(allIgnored.score, 100);
+    assert.equal(allIgnored.estMonthlySavingsUsd, 0);
+  });
+
+  it('action.yml is valid YAML and declares composite action inputs, outputs, and zero-npm-install execution', () => {
+    assert.ok(fs.existsSync(ACTION_YML_PATH), `action.yml not found at ${ACTION_YML_PATH}`);
+    const raw = fs.readFileSync(ACTION_YML_PATH, 'utf8');
+
+    // Structural checks on composite manifest
+    assert.match(raw, /^name:\s*['"]ActionsDiet/m);
+    assert.match(raw, /^description:\s*.+/m);
+    assert.match(raw, /^runs:\s*\n\s+using:\s*['"]?composite['"]?/m);
+    for (const inputKey of ['path:', 'fail-on:', 'sarif-file:', 'config:', 'step-summary:']) {
+      assert.ok(raw.includes(inputKey), `action.yml missing input ${inputKey}`);
+    }
+    for (const outputKey of ['score:', 'findings-count:', 'critical-count:', 'high-count:', 'sarif-file:']) {
+      assert.ok(raw.includes(outputKey), `action.yml missing output ${outputKey}`);
+    }
+    assert.ok(raw.includes('actionsdiet-cli.mjs'), 'action.yml must invoke actionsdiet-cli.mjs directly');
+    assert.equal(/npm\s+install/i.test(raw), false, 'action.yml must require zero npm install');
+
+    // Strict YAML parser check via Ruby Psych when available on host (macOS & GitHub Ubuntu runners)
+    try {
+      const parsedJson = execFileSync(
+        'ruby',
+        ['-ryaml', '-rjson', '-e', 'puts JSON.generate(YAML.safe_load(File.read(ARGV[0])))', ACTION_YML_PATH],
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+      );
+      const doc = JSON.parse(parsedJson);
+      assert.equal(doc.runs.using, 'composite');
+      assert.equal(doc.branding.icon, 'scissors');
+      assert.equal(doc.inputs.path.default, '.github/workflows');
+      assert.equal(doc.inputs.config.default, '.actionsdiet.json');
+      assert.equal(doc.inputs['step-summary'].default, 'true');
+      assert.ok(doc.outputs.score && doc.outputs['findings-count'] && doc.outputs['sarif-file']);
+    } catch (err) {
+      if (err && err.code !== 'ENOENT') throw err;
+    }
   });
 });

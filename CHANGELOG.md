@@ -4,6 +4,24 @@ All notable changes to **ActionsDiet** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-30
+
+### Added
+- **100% Client-Side GitHub Pages Live Playground (`https://gitdawnlab.github.io/actionsdiet/`)**:
+  - Added `src/web/browser-backend.mjs` to transparently intercept `/api/*` requests in static browser mode and run the real pure-ESM ActionsDiet engines locally with `localStorage` persistence (`actionsdiet_static_v1`), including public GitHub repo fetching via browser CORS.
+  - Added zero-dependency static bundler `scripts/build-pages.mjs` (generating `dist-pages/` with `.nojekyll`, relative `./` asset paths, browser-safe engine verification, and sample workflow manifest) plus `.github/workflows/pages.yml` for automated GitHub Pages deployment.
+  - Added subtle static-mode indicators in the Web UI and hid server-disk `Save to exports/` buttons when running client-side.
+- **Browser-Safe Isomorphic SHA-256 (`src/engine/sha256.mjs`)**: Pure-JS zero-dependency SHA-256 producing byte-for-byte identical hashes to `node:crypto`, removing all `node:*` imports from browser-shared engines.
+- **Reusable GitHub Action (`action.yml`)**: Drop-in 3-line composite Action (`uses: gitdawnlab/actionsdiet@v1`) with `path`, `fail-on`, `sarif-file`, `config`, and `step-summary` inputs plus `score`, `findings-count`, `critical-count`, `high-count`, and `sarif-file` outputs.
+- **SARIF 2.1.0 & `.actionsdiet.json` Support**:
+  - Added `generateSarifReport(workflows)` and `GET /api/export/results.sarif` (`application/sarif+json`) plus a **SARIF 2.1.0** export card in the Web workbench.
+  - Added CLI flags `--sarif <file>`, `--config <path>` (auto-loading `.actionsdiet.json` for `ignoreRules`, `ignorePaths`, `estimatedMonthlyRuns`, and `rates`), and `--github-summary` (`$GITHUB_STEP_SUMMARY`).
+- **Official GHCR Docker Publishing (`.github/workflows/docker-publish.yml`)**: Automatically builds and pushes `ghcr.io/gitdawnlab/actionsdiet:latest` and semantic version tags on releases, `v*` tags, and manual dispatch.
+- **Enhanced CI Dogfooding (`.github/workflows/ci.yml`)**: Executes `uses: ./` with SARIF 2.1.0 validation and `node scripts/build-pages.mjs` bundle verification alongside Node `24`/`26` tests and live Docker `/api/health` probing, while keeping `ci.yml` at a **100/100** audit score.
+
+### Changed
+- **Calibrated KPI & Demo Math Coherence**: Upgraded `samples/saas-team-runs.json` to a realistic 12-engineer SaaS 30-day CI workload and calibrated `totalRecoverableMonthlyUsd` in `analyzeJobRuns()` against observed `totalMonthlyCostUsd` (preserving uncalibrated `staticYamlProjectionUsd` for YAML-only audits).
+
 ## [1.0.0] - 2026-12-30
 
 Initial open-source release under the **MIT License** — 100% free, local-first, zero npm dependencies.

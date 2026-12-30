@@ -1,5 +1,5 @@
 /* ==========================================================================
-   ActionsDiet v1.0.0 — Precision Engineering Telemetry & FinOps Workbench
+   ActionsDiet v1.1.0 — Precision Engineering Telemetry & FinOps Workbench
    Zero external CDN · Strict [hidden] isolation · Tabular numeric telemetry
    ========================================================================== */
 
@@ -1463,6 +1463,35 @@ input[type="checkbox"] {
   border-color: var(--red-border);
   border-left-color: var(--red);
   color: var(--red-dark);
+}
+
+/* 21b. STATIC BROWSER PLAYGROUND MODE INDICATOR */
+.ad-meta-pill-static {
+  background: #F0F9FF;
+  color: #0369A1;
+  border-color: #BAE6FD;
+}
+
+.ad-static-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 13px;
+  border-radius: var(--radius-sm);
+  background: #F8FAFC;
+  border: 1px solid #DBEAFE;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.ad-static-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #0284C7;
+  box-shadow: 0 0 0 3px #E0F2FE;
+  flex-shrink: 0;
 }
 
 /* 22. RESPONSIVE BREAKPOINTS */

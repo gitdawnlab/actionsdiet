@@ -1,6 +1,6 @@
 /**
- * ActionsDiet v1.0.0 — GitHub Actions Billing, Rounding-Tax & Flaky Retry Analyzer
- * Zero external dependencies, pure Node.js ESM.
+ * ActionsDiet v1.1.0 — GitHub Actions Billing, Rounding-Tax & Flaky Retry Analyzer
+ * Zero external dependencies, browser-safe isomorphic ESM.
  *
  * Exports:
  *   - DEFAULT_RUNNER_RATES
@@ -12,7 +12,7 @@
  *   - analyzeJobRuns(jobs, workflowsOrOptions, maybeOptions)
  */
 
-import crypto from 'node:crypto';
+import { sha256Hex } from './sha256.mjs';
 
 // ---------------------------------------------------------------------------
 // 1. 2026 GitHub Actions Runner Rate Table & Tier Classification
@@ -350,7 +350,7 @@ export function buildJobFingerprint(job) {
     conclusion,
   ].join('|');
 
-  return crypto.createHash('sha256').update(payload, 'utf8').digest('hex');
+  return sha256Hex(payload);
 }
 
 function buildNormalizedJobRecord(raw, { defaultRepo = 'local/repo', rates = DEFAULT_RUNNER_RATES, unitPriceOverride = null } = {}) {
@@ -1276,9 +1276,26 @@ export function analyzeJobRuns(jobsInput = [], arg2 = [], arg3 = {}) {
       ? round2(((flakyWasteActualSeconds + flakyRetryCount * FLAKY_TRIAGE_OVERHEAD_SECONDS) / 3600) * monthlyScale)
       : 0;
 
-  const totalRecoverableMonthlyUsd = round2(
-    roundingTaxUsd + flakyWasteUsd + wfStats.estimatedYamlSavingsUsd
+  const staticYamlProjectionUsd = wfStats.estimatedYamlSavingsUsd;
+  let estimatedYamlSavingsUsd = staticYamlProjectionUsd;
+  let totalRecoverableMonthlyUsd = round2(
+    roundingTaxUsd + flakyWasteUsd + estimatedYamlSavingsUsd
   );
+
+  // Calibrate savings against real observed CI spend so recoverable savings
+  // never exceed 85% of actual monthly spend when job telemetry is present.
+  if (totalMonthlyCostUsd > 0) {
+    const maxRecoverableMonthlyUsd = round2(totalMonthlyCostUsd * 0.85);
+    const observedWasteUsd = Math.min(
+      maxRecoverableMonthlyUsd,
+      round2(roundingTaxUsd + flakyWasteUsd)
+    );
+    const yamlHeadroomUsd = round2(Math.max(0, maxRecoverableMonthlyUsd - observedWasteUsd));
+    estimatedYamlSavingsUsd = round2(Math.min(staticYamlProjectionUsd, yamlHeadroomUsd));
+    totalRecoverableMonthlyUsd = round2(
+      Math.min(maxRecoverableMonthlyUsd, observedWasteUsd + estimatedYamlSavingsUsd)
+    );
+  }
   const totalRecoverableAnnualUsd = round2(totalRecoverableMonthlyUsd * 12);
 
   const summary = {
@@ -1298,7 +1315,8 @@ export function analyzeJobRuns(jobsInput = [], arg2 = [], arg3 = {}) {
     criticalFindings: wfStats.criticalFindings,
     highFindings: wfStats.highFindings,
     totalFindings: wfStats.totalFindings,
-    estimatedYamlSavingsUsd: wfStats.estimatedYamlSavingsUsd,
+    staticYamlProjectionUsd,
+    estimatedYamlSavingsUsd,
     totalRecoverableMonthlyUsd,
     totalRecoverableAnnualUsd,
   };
